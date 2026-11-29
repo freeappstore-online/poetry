@@ -78,6 +78,14 @@
   --mint: #059669;
   --mint-soft: #d1fae5;
   --mint-deep: #065f46;
+  --era-ink: #f8fafc;
+  --era-renaissance: #3f3f46;
+  --era-classicism: #115e59;
+  --era-romantic: #9f1239;
+  --era-golden-age: #9a3412;
+  --era-nineteenth: #1e3a8a;
+  --era-silver-age: #334155;
+  --era-futurism: #5b21b6;
   --success-soft: color-mix(in srgb, var(--success) 15%, var(--paper));
   --warning-soft: color-mix(in srgb, var(--warning) 15%, var(--paper));
   --danger-soft: color-mix(in srgb, var(--danger) 15%, var(--paper));
@@ -418,7 +426,6 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
 @media (pointer: coarse) {
   input, select, textarea { font-size: max(16px, 1rem); }
 }
-}
 
 .topbar-inner:not(:has(.topbar-title)) { flex-wrap: nowrap; }
 .topbar-inner:not(:has(.topbar-title)) .topbar-nav { flex-shrink: 0; }
@@ -455,7 +462,7 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
   padding: 0.2rem 0.4rem;
   border: 0;
   border-radius: 0.45rem;
-  color: #f8fafc;
+  color: var(--era-ink);
   font: inherit;
   line-height: 1.15;
   text-align: start;
@@ -471,14 +478,14 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
 }
 .era-bar-label { font-size: 0.78rem; font-weight: 700; }
 .era-bar-years { font-size: 0.68rem; font-variant-numeric: tabular-nums; }
-.era-bar[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #f8fafc; }
-.era-bar.renaissance { background: #3f3f46; }
-.era-bar.classicism { background: #115e59; }
-.era-bar.romantic { background: #9f1239; }
-.era-bar.golden-age { background: #9a3412; }
-.era-bar.nineteenth { background: #1e3a8a; }
-.era-bar.silver-age { background: #334155; }
-.era-bar.futurism { background: #5b21b6; }
+.era-bar[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--era-ink); }
+.era-bar.renaissance { background: var(--era-renaissance); }
+.era-bar.classicism { background: var(--era-classicism); }
+.era-bar.romantic { background: var(--era-romantic); }
+.era-bar.golden-age { background: var(--era-golden-age); }
+.era-bar.nineteenth { background: var(--era-nineteenth); }
+.era-bar.silver-age { background: var(--era-silver-age); }
+.era-bar.futurism { background: var(--era-futurism); }
 
 .timeline-eras { display: flex; flex-direction: column; gap: 1.35rem; margin-top: 1.15rem; }
 .timeline-era { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
@@ -514,3 +521,4 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
 .timeline-meta { color: var(--muted); font-size: 0.85rem; line-height: 1.3; }
 .timeline-actions { display: flex; align-items: center; flex: 0 0 auto; }
 .timeline-poems { margin-top: 0.35rem; }
+}

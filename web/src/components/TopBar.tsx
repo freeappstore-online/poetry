@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { AppLink } from './Link';
-import { ClearIcon, LibraryIcon, ListeningIcon, PersonIcon, TimelineIcon } from './icons';
+import { ClearIcon, LibraryIcon, PersonIcon, TimelineIcon } from './icons';
 
 const RETURN_KEY = 'poetry-profile-return';
 
@@ -69,14 +69,6 @@ export function TopBar({
             aria-current={path === '/library' ? 'page' : undefined}
           >
             <LibraryIcon />
-          </AppLink>
-          <AppLink
-            href="/listening"
-            className="tap"
-            aria-label="Listening"
-            aria-current={path === '/listening' ? 'page' : undefined}
-          >
-            <ListeningIcon />
           </AppLink>
           {onProfile ? (
             <button type="button" className="tap" aria-label="Close profile" onClick={onCloseProfile}>

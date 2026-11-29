@@ -4,16 +4,20 @@ import { fas } from './fas';
 import { CatalogPage } from './pages/CatalogPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { ReaderPage } from './pages/ReaderPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { TimelinePage } from './pages/TimelinePage';
+import { ListeningPrefs } from './components/ListeningPrefs';
 import { PlayerBar } from './components/PlayerBar';
 import { NavigateContext } from './components/navigate';
 import { profileReturnPath, rememberProfileReturn, TopBar } from './components/TopBar';
 import { bindMediaKeys, player } from './lib/speech';
 
+function canonicalPath(pathname: string): string {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  return path === '/listening' ? '/profile' : path;
+}
+
 function screenFor(path: string, closeProfile: () => void) {
   if (path === '/library') return <LibraryPage />;
-  if (path === '/listening') return <SettingsPage />;
   if (path === '/profile') return <ProfileScreen onClose={closeProfile} />;
   if (path === '/timeline') return <TimelinePage />;
   const match = path.match(/^\/read\/([^/]+)\/?$/);
@@ -30,19 +34,33 @@ function ProfileScreen({ onClose }: { onClose: () => void }) {
         <ProfilePage
           app={fas}
           appName="Poetry"
-          about="Read and listen to public-domain poems. English readings are LibriVox. Saved poems and your place stay on this device."
-        />
+          about="Read and listen to public-domain poems. English readings are LibriVox. Listening highlights each line, and a tap on a line starts there. Saved poems and your place stay on this device."
+        >
+          <ListeningPrefs />
+        </ProfilePage>
       </main>
     </>
   );
 }
 
 export default function App() {
-  const [path, setPath] = useState(() => window.location.pathname);
+  const [path, setPath] = useState(() => {
+    const next = canonicalPath(window.location.pathname);
+    if ((window.location.pathname.replace(/\/+$/, '') || '/') === '/listening') {
+      window.history.replaceState(null, '', '/profile');
+    }
+    return next;
+  });
   const skipFocus = useRef(true);
 
   useEffect(() => {
-    const sync = () => setPath(window.location.pathname);
+    const sync = () => {
+      const next = canonicalPath(window.location.pathname);
+      if ((window.location.pathname.replace(/\/+$/, '') || '/') === '/listening') {
+        window.history.replaceState(null, '', '/profile');
+      }
+      setPath(next);
+    };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);

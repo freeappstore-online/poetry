@@ -79,17 +79,6 @@ export function LibraryIcon() {
   );
 }
 
-export function ListeningIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <line x1="4" y1="8" x2="20" y2="8" />
-      <line x1="4" y1="16" x2="20" y2="16" />
-      <circle cx="9" cy="8" r="2.2" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="16" r="2.2" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
 export function PersonIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

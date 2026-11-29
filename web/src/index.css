@@ -422,6 +422,26 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
 .settings-form { display: flex; flex-direction: column; gap: 1rem; max-width: 28rem; }
 .settings-form label { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; color: var(--muted); }
 .settings-form input[type="range"] { width: 100%; }
+.listening-prefs {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  margin: 0 0 1rem;
+}
+.listening-prefs h2 {
+  margin: 0 0 0.75rem;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.listening-prefs .settings-form { max-width: none; }
+.listening-prefs .settings-form > label[for="speech-rate"] {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.listening-prefs .quiet { margin: 0.85rem 0 0; }
 .rate-value { color: var(--ink); font-weight: 700; }
 .check-row { flex-direction: row !important; align-items: center; gap: 0.6rem !important; color: var(--ink) !important; min-height: 44px; }
 .about-block, .contribute { margin-top: 2rem; max-width: 40rem; }
@@ -565,16 +585,5 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
 @media (min-width: 900px) {
   .hero-title { font-size: clamp(3.4rem, 2.2rem + 2vw, 4.6rem); }
   .hero-sub { max-width: 46rem; }
-  .screen:has(.settings-form) {
-    display: grid;
-    grid-template-columns: minmax(18rem, 28rem) minmax(0, 40rem);
-    column-gap: 3rem;
-    align-items: start;
-  }
-  .screen:has(.settings-form) > .hero-sub {
-    grid-column: 1 / -1;
-    max-width: 52rem;
-  }
-  .screen:has(.settings-form) > .about-block { margin-top: 0; }
 }
 }

@@ -101,7 +101,9 @@ export function ReaderPage({ id }: { id: string }) {
       <main className="screen" id="content">
         <p className="quiet">
           {recording
-            ? `Read by ${recording.reader}. Public-domain LibriVox recording.`
+            ? recording.generated
+              ? `Generated sample, ${recording.reader}.`
+              : `Read by ${recording.reader}. Public-domain LibriVox recording.`
             : 'No recording of this poem yet.'}
         </p>
         <PoemText

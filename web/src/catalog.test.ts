@@ -217,18 +217,35 @@ it('plays a recording and pauses when that file fails', () => {
   expect(clip.playing).toBe(false);
 });
 
-it('ships a LibriVox file for every English poem and none for Russian', () => {
+it('ships a recording for every English poem and only the vendored Russian ones', () => {
   const audioDir = join(dirname(fileURLToPath(import.meta.url)), '../public/audio');
+  const russianWithAudio = [
+    'ru-ya-vas-lyubil',
+    'ru-noch-ulitsa',
+    'ru-pamyatnik-pushkin',
+    'ru-pamyatnik-derzhavin',
+    'ru-chto-v-imeni',
+    'ru-poslushayte',
+    'ru-rossiya',
+    'ru-teni-sizye',
+    'ru-umom-rossiyu',
+    'ru-shepot',
+  ];
+  expect(recordingFor('ru-parus')).toBeNull();
+  expect(recordingFor('ru-umom-rossiyu')?.generated).toBe(true);
+  expect(recordingFor('ru-shepot')?.generated).toBe(true);
+  expect(recordingFor('ru-ya-vas-lyubil')?.generated).toBeUndefined();
   for (const poem of POEMS) {
     const credit = recordingFor(poem.id);
-    if (poem.language === 'en') {
-      expect(credit?.reader.length).toBeGreaterThan(0);
-      const bytes = readFileSync(join(audioDir, `${poem.id}.mp3`));
-      const id3 = bytes.subarray(0, 3).toString('latin1') === 'ID3';
-      const mpeg = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
-      expect(id3 || mpeg).toBe(true);
-    } else {
+    const expected = poem.language === 'en' || russianWithAudio.includes(poem.id);
+    if (!expected) {
       expect(credit).toBeNull();
+      continue;
     }
+    expect(credit?.reader.length).toBeGreaterThan(0);
+    const bytes = readFileSync(join(audioDir, `${poem.id}.mp3`));
+    const id3 = bytes.subarray(0, 3).toString('latin1') === 'ID3';
+    const mpeg = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+    expect(id3 || mpeg).toBe(true);
   }
 });

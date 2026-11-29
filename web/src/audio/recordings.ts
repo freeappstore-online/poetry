@@ -1,15 +1,18 @@
 import type { RecordedTake } from '../lib/communityAudio';
 
-/** A public-domain LibriVox reading vendored at `/audio/<poemId>.mp3`. */
+/** A shelf recording vendored at `/audio/<poemId>.mp3`. */
 export interface RecordingCredit {
   reader: string;
   /** Catalog or item page for the reading. */
   source: string;
+  /** A generated voice sample. LibriVox readings omit this. */
+  generated?: boolean;
 }
 
 /**
- * Volunteer readers, public domain in the United States.
- * One file per English poem. Russian poems are absent on purpose.
+ * LibriVox readers are public domain in the United States.
+ * A Russian poem stays quiet until one of those readings, or a generated
+ * sample kept for a voice check, is vendored here.
  */
 const RECORDINGS: Record<string, RecordingCredit> = {
   'en-ozymandias': {
@@ -71,6 +74,48 @@ const RECORDINGS: Record<string, RecordingCredit> = {
   'en-the-passionate-shepherd': {
     reader: 'Leonard Wilson',
     source: 'https://archive.org/details/passionateshepherd_love_1210_librivox',
+  },
+  'ru-ya-vas-lyubil': {
+    reader: 'Ernst Pattynama',
+    source: 'https://archive.org/details/multilingual_short_works_013_1507_librivox',
+  },
+  'ru-noch-ulitsa': {
+    reader: 'Anastasiia Solokha',
+    source: 'https://librivox.org/multilingual-short-works-collection-012-by-various/',
+  },
+  'ru-pamyatnik-pushkin': {
+    reader: 'Kazbek',
+    source: 'https://librivox.org/multilingual-short-works-collection-024-poetry-prose-by-various/',
+  },
+  'ru-pamyatnik-derzhavin': {
+    reader: 'Kazbek',
+    source: 'https://librivox.org/multilingual-short-works-collection-024-poetry-prose-by-various/',
+  },
+  'ru-chto-v-imeni': {
+    reader: 'tovarisch',
+    source: 'https://librivox.org/librivox-multilingual-short-works-collection-008/',
+  },
+  'ru-poslushayte': {
+    reader: 'Anastasiia Solokha',
+    source: 'https://librivox.org/multilingual-short-works-collection-012-by-various/',
+  },
+  'ru-rossiya': {
+    reader: 'tovarisch',
+    source: 'https://librivox.org/librivox-multilingual-short-works-collection-007/',
+  },
+  'ru-teni-sizye': {
+    reader: 'argrig',
+    source: 'https://librivox.org/multilingual-poetry-collection-002/',
+  },
+  'ru-umom-rossiyu': {
+    reader: 'Irina (Piper)',
+    source: 'https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/irina/medium',
+    generated: true,
+  },
+  'ru-shepot': {
+    reader: 'Irina (Piper)',
+    source: 'https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/irina/medium',
+    generated: true,
   },
 };
 

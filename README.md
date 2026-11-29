@@ -7,9 +7,9 @@ Read and listen to poems. English and Russian are on the shelf; any language can
 
 Listening highlights the line being read. Tap a line to start there. Speed, follow-along, and “continue to the next poem” are remembered on the device, with favorites and your place in a poem.
 
-English poems play a public-domain LibriVox recording stored with the app (`web/public/audio/<poem-id>.mp3`). The reader’s name is in `web/src/audio/recordings.ts`. These are volunteer readings. Famous actors’ albums of these poems are still under copyright, so they are not on this shelf. The app never uses the browser speech voice.
+Poems with a recording play a file stored with the app (`web/public/audio/<poem-id>.mp3`). The reader’s name is in `web/src/audio/recordings.ts`. LibriVox files are volunteer readings, public domain in the United States. Famous actors’ albums of these poems are still under copyright, so they are not on this shelf. The app never uses the browser speech voice.
 
-Russian poems have no free recording yet. Play stays quiet and says so.
+Russian poems play when a LibriVox reading of that poem is vendored. Two short lyrics, «Умом Россию не понять» and «Шепот, робкое дыханье», play a generated Piper sample (voice Irina) so the voice can be judged. The same voice reading «Я вас любил» and «Парус» is at `/audio/samples/`, beside the LibriVox file for the first of those. Other Russian poems stay quiet.
 
 A Kokoro English job set remains registered (`communitySet` in `web/src/audio/config.json`). The app does not play those files and does not ask a listener to generate them. Some LibriVox editions differ slightly from the printed text: Blake’s title is spoken as “Tiger”, and some Dickinson texts are edited. The highlight follows the recording’s length, split evenly across lines.
 

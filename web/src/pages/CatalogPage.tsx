@@ -59,7 +59,7 @@ export function CatalogPage() {
             <em>and hear.</em>
           </h1>
           <p className="hero-sub">
-            English poems have a public-domain reading. Russian poems are text until a recording is added.
+            Public-domain readings in English and Russian. A few Russian poems are still text only.
           </p>
           <div className="filters">
             <input

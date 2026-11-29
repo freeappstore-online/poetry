@@ -218,6 +218,54 @@ it('plays a recording and pauses when that file fails', () => {
   expect(clip.playing).toBe(false);
 });
 
+it('knows every shelf poet and filters a timeline', () => {
+  expect(POETS).toHaveLength(16);
+  expect(formLabel('pastoral')).toBe('Pastoral');
+  const seen = new Set<string>();
+  for (const poem of POEMS) {
+    const poet = poetForPoem(poem);
+    expect(poet).toBeDefined();
+    if (poet) seen.add(poet.id);
+    for (const tag of poem.tags) expect(FORMS as readonly string[]).toContain(tag);
+  }
+  expect(seen.size).toBe(POETS.length);
+  for (const poet of POETS) expect(seen.has(poet.id)).toBe(true);
+
+  const marlowe = poetById('marlowe');
+  expect(marlowe?.movement).toBe('renaissance');
+  expect(marlowe?.country).toBe('England');
+  expect(marlowe?.birth).toBe(1564);
+  const pushkin = poetById('pushkin');
+  expect(pushkin?.movement).toBe('golden-age');
+  expect(pushkin?.country).toBe('Russia');
+  expect(pushkin?.birth).toBe(1799);
+  expect(POETS.filter((poet) => poet.country === 'Scotland').map((poet) => poet.id)).toEqual(['burns']);
+
+  const russian = buildTimeline(POEMS, { language: 'ru' });
+  expect(russian.some((era) => era.poets.some((item) => item.poet.language === 'en'))).toBe(false);
+  expect(russian.some((era) => era.poets.some((item) => item.poet.id === 'pushkin'))).toBe(true);
+
+  const scotland = buildTimeline(POEMS, { country: 'Scotland' });
+  expect(scotland.flatMap((era) => era.poets.map((item) => item.poet.id))).toEqual(['burns']);
+
+  const sonnets = buildTimeline(POEMS, { form: 'sonnet' }).flatMap((era) => era.poets.map((item) => item.poet.id));
+  expect(sonnets).toContain('shakespeare');
+  expect(sonnets).toContain('shelley');
+  expect(sonnets).not.toContain('blake');
+
+  expect(
+    buildTimeline(POEMS).find((era) => era.era.id === 'romantic')?.poets.map((item) => item.poet.id),
+  ).toEqual(['blake', 'burns', 'wordsworth', 'byron', 'shelley', 'poe']);
+
+  const pushkinPoems = buildTimeline(POEMS, { poetId: 'pushkin' })[0]?.poets[0]?.poems ?? [];
+  const heard = audiblePoems(pushkinPoems).map((poem) => poem.id);
+  expect(heard).toContain('ru-ya-vas-lyubil');
+  expect(heard).not.toContain('ru-zimnee-utro');
+  const lermontovPoems = buildTimeline(POEMS, { poetId: 'lermontov' })[0]?.poets[0]?.poems ?? [];
+  expect(lermontovPoems.map((poem) => poem.id)).toEqual(['ru-parus', 'ru-vyhozhu']);
+  expect(audiblePoems(lermontovPoems)).toEqual([]);
+});
+
 it('ships a recording for every English poem and only the vendored Russian ones', () => {
   const audioDir = join(dirname(fileURLToPath(import.meta.url)), '../public/audio');
   const russianWithAudio = [

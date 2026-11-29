@@ -419,3 +419,98 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
   input, select, textarea { font-size: max(16px, 1rem); }
 }
 }
+
+.topbar-inner:not(:has(.topbar-title)) { flex-wrap: nowrap; }
+.topbar-inner:not(:has(.topbar-title)) .topbar-nav { flex-shrink: 0; }
+
+.era-axis {
+  overflow-x: auto;
+  margin: 0.25rem 0 0.5rem;
+}
+.era-axis-track { position: relative; min-width: 48rem; }
+.era-scale { position: relative; height: 1rem; }
+.era-year {
+  position: absolute;
+  top: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.era-line {
+  height: 2px;
+  margin: 0.3rem 0 0.45rem;
+  border-radius: 999px;
+  background: var(--line);
+}
+.era-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.05rem;
+  min-height: 44px;
+  min-width: 5.4rem;
+  margin: 0 0 0.35rem;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  border-radius: 0.45rem;
+  color: #f8fafc;
+  font: inherit;
+  line-height: 1.15;
+  text-align: start;
+  cursor: pointer;
+  overflow: hidden;
+}
+.era-bar-label,
+.era-bar-years {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.era-bar-label { font-size: 0.78rem; font-weight: 700; }
+.era-bar-years { font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+.era-bar[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #f8fafc; }
+.era-bar.renaissance { background: #3f3f46; }
+.era-bar.classicism { background: #115e59; }
+.era-bar.romantic { background: #9f1239; }
+.era-bar.golden-age { background: #9a3412; }
+.era-bar.nineteenth { background: #1e3a8a; }
+.era-bar.silver-age { background: #334155; }
+.era-bar.futurism { background: #5b21b6; }
+
+.timeline-eras { display: flex; flex-direction: column; gap: 1.35rem; margin-top: 1.15rem; }
+.timeline-era { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.timeline-poets {
+  list-style: none;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.timeline-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+.timeline-row .kicker { margin: 0; }
+.timeline-name {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.timeline-name[lang="ru"] { font-family: "Manrope", system-ui, sans-serif; }
+.timeline-latin,
+.timeline-meta { color: var(--muted); font-size: 0.85rem; line-height: 1.3; }
+.timeline-actions { display: flex; align-items: center; flex: 0 0 auto; }
+.timeline-poems { margin-top: 0.35rem; }

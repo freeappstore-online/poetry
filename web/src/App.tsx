@@ -5,6 +5,7 @@ import { CatalogPage } from './pages/CatalogPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { ReaderPage } from './pages/ReaderPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TimelinePage } from './pages/TimelinePage';
 import { PlayerBar } from './components/PlayerBar';
 import { NavigateContext } from './components/navigate';
 import { profileReturnPath, rememberProfileReturn, TopBar } from './components/TopBar';
@@ -14,6 +15,7 @@ function screenFor(path: string, closeProfile: () => void) {
   if (path === '/library') return <LibraryPage />;
   if (path === '/listening') return <SettingsPage />;
   if (path === '/profile') return <ProfileScreen onClose={closeProfile} />;
+  if (path === '/timeline') return <TimelinePage />;
   const match = path.match(/^\/read\/([^/]+)\/?$/);
   if (match) return <ReaderPage id={decodeURIComponent(match[1])} />;
   return <CatalogPage />;

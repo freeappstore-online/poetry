@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { type NavItem, Shell } from '@freeappstore/sdk/ui';
 import { fas } from './fas';
+import { poemById } from './catalog';
 import { CatalogPage } from './pages/CatalogPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { ReaderPage } from './pages/ReaderPage';
@@ -25,6 +26,8 @@ function screenFor(path: string) {
 
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname);
+  const snapshot = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
+  const playerOpen = Boolean(snapshot.poemId && poemById(snapshot.poemId));
 
   useEffect(() => {
     const sync = () => setPath(window.location.pathname);
@@ -57,8 +60,8 @@ export default function App() {
 
   return (
     <NavigateContext.Provider value={navigate}>
-      <Shell app={fas} appName="Poetry" nav={NAV} onNavigate={navigate}>
-        <div className="app-frame">
+      <Shell app={fas} appName="Poetry" nav={NAV} onNavigate={navigate} statusBar={false}>
+        <div className={playerOpen ? 'app-frame has-player' : 'app-frame'}>
           {screenFor(path)}
           <PlayerBar />
         </div>

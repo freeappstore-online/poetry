@@ -21,7 +21,7 @@ export function LibraryPage() {
         description="Saved poems and what you opened last stay on this device."
       />
       {empty ? (
-        <EmptyState title="Nothing saved yet" message="Open a poem and choose Save. It stays on this device." />
+        <EmptyState title="Nothing saved yet" message="Open a poem and tap the bookmark. It stays on this device." />
       ) : (
         <div>
           {progress ? (

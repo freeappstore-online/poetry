@@ -6,6 +6,7 @@ import { LANGUAGES } from '../catalog/languages';
 import { filterPoems, firstLine, languageLabel, readPath, type PoemSort } from '../lib/poems';
 import { player } from '../lib/speech';
 import { AppLink } from '../components/Link';
+import { BookmarkIcon, ClearIcon, PauseIcon, PlayIcon } from '../components/icons';
 import type { Poem } from '../catalog/types';
 
 export function CatalogPage() {
@@ -96,13 +97,14 @@ export function CatalogPage() {
           action={
             <button
               type="button"
-              className="text-button"
+              className="icon-button"
+              aria-label="Clear filters"
               onClick={() => {
                 setSearch('');
                 setLanguage('');
               }}
             >
-              Clear filters
+              <ClearIcon />
             </button>
           }
         />
@@ -156,21 +158,21 @@ function PoemRow({
       <div className="poem-row-actions">
         <button
           type="button"
-          className="text-button"
+          className="play-button"
           aria-label={playing ? `Pause ${poem.title}` : `Play ${poem.title}`}
           aria-pressed={playing}
           onClick={() => player.toggle(poem, queue)}
         >
-          {playing ? 'Pause' : 'Play'}
+          {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
         <button
           type="button"
-          className="text-button"
+          className="icon-button"
           aria-pressed={favorite}
           aria-label={favorite ? `Remove ${poem.title} from library` : `Save ${poem.title} to library`}
           onClick={() => player.toggleFavorite(poem.id)}
         >
-          {favorite ? 'Saved' : 'Save'}
+          <BookmarkIcon filled={favorite} />
         </button>
       </div>
     </li>

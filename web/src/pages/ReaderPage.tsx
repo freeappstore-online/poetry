@@ -8,6 +8,7 @@ import { filterPoems, lineCount } from '../lib/poems';
 import { player } from '../lib/speech';
 import { PoemText } from '../components/PoemText';
 import { AppLink } from '../components/Link';
+import { BookmarkIcon, FollowIcon, PauseIcon, PlayIcon, ResumeIcon, SkipIcon } from '../components/icons';
 
 export function ReaderPage({ id }: { id: string }) {
   const poem = poemById(id);
@@ -29,8 +30,8 @@ export function ReaderPage({ id }: { id: string }) {
     return (
       <div className="screen">
         <PageHeader title="Poem not found" description="That poem is not on this shelf." />
-        <AppLink href="/" className="text-button">
-          Back to poems
+        <AppLink href="/" className="icon-button" aria-label="Back to poems">
+          <SkipIcon dir="back" />
         </AppLink>
       </div>
     );
@@ -56,7 +57,9 @@ export function ReaderPage({ id }: { id: string }) {
       }}
     >
       <p className="back-row">
-        <AppLink href="/">Poems</AppLink>
+        <AppLink href="/" className="icon-button" aria-label="Back to poems">
+          <SkipIcon dir="back" />
+        </AppLink>
       </p>
       <PageHeader
         title={<span lang={poem.language}>{poem.title}</span>}
@@ -66,41 +69,47 @@ export function ReaderPage({ id }: { id: string }) {
             {language ? ` · ${language.name}` : ''}
           </>
         }
-        actions={
-          <button
-            type="button"
-            className="text-button"
-            aria-pressed={saved}
-            onClick={() => player.toggleFavorite(poem.id)}
-          >
-            {saved ? 'Saved' : 'Save'}
-          </button>
-        }
       />
       <div className="reader-controls">
         <button
           type="button"
           className="play-button"
+          aria-label={playingHere ? 'Pause' : 'Play'}
           aria-pressed={playingHere}
           onClick={() => player.toggle(poem, queue)}
         >
-          {playingHere ? 'Pause' : 'Play'}
+          {playingHere ? <PauseIcon /> : <PlayIcon />}
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-pressed={saved}
+          aria-label={saved ? 'Remove from library' : 'Save to library'}
+          onClick={() => player.toggleFavorite(poem.id)}
+        >
+          <BookmarkIcon filled={saved} />
         </button>
         {resumeLine > 0 && !playingHere && (
           <button
             type="button"
-            className="text-button"
+            className="icon-button"
+            aria-label={`Resume from line ${resumeLine + 1}`}
             onClick={() => player.play(poem, { fromLine: resumeLine, queue })}
           >
-            Resume line {resumeLine + 1}
+            <ResumeIcon />
+          </button>
+        )}
+        {suspended && state.follow && state.poemId === poem.id && state.status === 'playing' && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Follow the audio"
+            onClick={() => setSuspended(false)}
+          >
+            <FollowIcon />
           </button>
         )}
         <span className="reader-count">{lineCount(poem)} lines</span>
-        {suspended && state.follow && state.poemId === poem.id && state.status === 'playing' && (
-          <button type="button" className="text-button" onClick={() => setSuspended(false)}>
-            Follow audio
-          </button>
-        )}
       </div>
       <p className="quiet">
         {recording

@@ -36,7 +36,7 @@ export function CatalogPage() {
     <div className="screen">
       <PageHeader
         title="Poems"
-        description="Read along, or listen with the voice on this device. English and Russian are here; the shelf takes any language."
+        description="Read along, or play the recording. English poems have a public-domain reading. Russian poems are text until a recording is added."
       />
 
       {continuePoem && state.progressLine > 0 && (

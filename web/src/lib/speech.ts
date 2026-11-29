@@ -1,7 +1,7 @@
 import type { Poem } from '../catalog/types';
-import { languageByCode } from '../catalog/languages';
-import { peekTake, type RecordedTake } from './communityAudio';
-import { lineAtTime, lineStartSec, spokenLines, wordIndexAt } from './poems';
+import { recordingTake } from '../audio/recordings';
+import type { RecordedTake } from './communityAudio';
+import { lineAtTime, lineStartSec, spokenLines } from './poems';
 import {
   browserStore,
   clampRate,
@@ -11,21 +11,7 @@ import {
   type LibraryData,
 } from './storage';
 
-export interface SpeakOptions {
-  lang: string;
-  rate: number;
-  voiceURI?: string;
-  onboundary: (charIndex: number) => void;
-  onend: () => void;
-  onerror: (message: string) => void;
-}
-
-export interface Speaker {
-  speak(text: string, options: SpeakOptions): void;
-  cancel(): void;
-}
-
-/** A published recording. Tests pass a fake; the app uses one `<audio>` element. */
+/** A prepared recording. Tests pass a fake; the app uses one `<audio>` element. */
 export interface Clip {
   load(url: string): void;
   play(): Promise<void> | void;
@@ -47,7 +33,7 @@ export interface RecordedAudio {
 }
 
 export type PlayStatus = 'idle' | 'playing' | 'paused';
-export type PlaySource = 'recording' | 'device' | null;
+export type PlaySource = 'recording' | null;
 
 export interface PlayerSnapshot {
   poemId: string | null;
@@ -86,8 +72,6 @@ export interface Player {
   remember: (poemId: string) => void;
 }
 
-const STANZA_GAP_MS = 320;
-
 function snapshotFrom(library: LibraryData, extra?: Partial<PlayerSnapshot>): PlayerSnapshot {
   return {
     poemId: null,
@@ -108,15 +92,13 @@ function snapshotFrom(library: LibraryData, extra?: Partial<PlayerSnapshot>): Pl
   };
 }
 
-export function createPlayer(speaker: Speaker, store: KeyValueStore, recorded?: RecordedAudio): Player {
+export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Player {
   let library = loadLibrary(store);
   let snapshot = snapshotFrom(library);
   let poem: Poem | null = null;
   let queue: Poem[] = [];
   let token = 0;
-  let mode: 'speech' | 'clip' = 'speech';
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const failed = new Set<string>();
+  let mode: 'clip' | 'none' = 'none';
   const listeners = new Set<() => void>();
   const clip = recorded?.clip;
 
@@ -129,15 +111,8 @@ export function createPlayer(speaker: Speaker, store: KeyValueStore, recorded?: 
     for (const listener of listeners) listener();
   }
 
-  function clearTimer() {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-  }
-
   function silence() {
     token += 1;
-    clearTimer();
-    speaker.cancel();
     clip?.pause();
   }
 
@@ -160,68 +135,28 @@ export function createPlayer(speaker: Speaker, store: KeyValueStore, recorded?: 
     const following = snapshot.continueNext ? queueAfter(poem) : null;
     const shelf = queue;
     poem = null;
-    mode = 'speech';
+    mode = 'none';
     emit({ poemId: null, status: 'idle', line: 0, word: -1, source: null });
     if (following) play(following, { queue: shelf });
     else clearMedia();
   }
 
-  function speakIndex(index: number) {
-    if (!poem) return;
-    const lines = spokenLines(poem);
-    if (index >= lines.length) {
-      finishPoem();
-      return;
-    }
-    const line = lines[index];
-    mode = 'speech';
-    const my = ++token;
-    clearTimer();
+  function failClip(my: number) {
+    if (my !== token || !poem) return;
     clip?.pause();
-    emit({ line: index, word: -1, status: 'playing', error: null, poemId: poem.id, source: 'device' });
-    saveProgress(index);
-    const start = () => {
-      if (my !== token || !poem) return;
-      const lang = languageByCode(poem.language)?.speech ?? poem.language;
-      const voiceURI = library.voices[poem.language];
-      speaker.speak(line.text, {
-        lang,
-        rate: library.rate,
-        ...(voiceURI ? { voiceURI } : {}),
-        onboundary: (charIndex) => {
-          if (my !== token) return;
-          emit({ word: wordIndexAt(line.text, charIndex) });
-        },
-        onend: () => {
-          if (my !== token) return;
-          speakIndex(index + 1);
-        },
-        onerror: (message) => {
-          if (my !== token) return;
-          emit({ status: 'paused', error: message });
-        },
-      });
-    };
-    if (line.breakBefore) timer = setTimeout(start, STANZA_GAP_MS);
-    else start();
-  }
-
-  function failClip(my: number, line: number) {
-    if (my !== token || !poem || failed.has(poem.id)) return;
-    failed.add(poem.id);
-    speakIndex(line);
+    emit({ status: 'paused', source: 'recording', error: 'This recording did not play.' });
+    syncPlaybackState('paused');
   }
 
   function startClip(take: RecordedTake, index: number) {
     if (!poem || !clip) return;
     mode = 'clip';
     const my = ++token;
-    clearTimer();
-    speaker.cancel();
     const current = poem;
     const lines = spokenLines(current).map((item) => item.text);
     emit({ line: index, word: -1, status: 'playing', error: null, poemId: current.id, source: 'recording' });
     saveProgress(index);
+    syncPlaybackState('playing');
     clip.onTime(() => {
       if (my !== token || !poem || mode !== 'clip') return;
       const line = lineAtTime(lines, take.segments, clip.currentTime, clip.duration);
@@ -233,7 +168,7 @@ export function createPlayer(speaker: Speaker, store: KeyValueStore, recorded?: 
       if (my !== token) return;
       finishPoem();
     });
-    clip.onError(() => failClip(my, snapshot.line));
+    clip.onError(() => failClip(my));
     clip.load(take.url);
     clip.rate(library.rate);
     clip.onReady((duration) => {
@@ -242,15 +177,27 @@ export function createPlayer(speaker: Speaker, store: KeyValueStore, recorded?: 
     });
     const started = clip.play();
     if (started && typeof started.then === 'function') {
-      void started.catch(() => failClip(my, index));
+      void started.catch(() => failClip(my));
     }
   }
 
   function startAt(index: number) {
     if (!poem) return;
-    const take = failed.has(poem.id) ? null : recorded?.take(poem.id) ?? null;
-    if (take && clip) startClip(take, index);
-    else speakIndex(index);
+    const take = recorded?.take(poem.id) ?? null;
+    if (take && clip) {
+      startClip(take, index);
+      return;
+    }
+    saveProgress(index);
+    emit({
+      poemId: poem.id,
+      line: index,
+      word: -1,
+      status: 'paused',
+      source: null,
+      error: 'No recording of this poem yet.',
+    });
+    syncPlaybackState('paused');
   }
 
   function play(nextPoem: Poem, options?: { fromLine?: number; queue?: Poem[] }) {
@@ -283,13 +230,12 @@ export function createPlayer(speaker: Speaker, store: KeyValueStore, recorded?: 
   function resume() {
     if (!poem || snapshot.status === 'playing') return;
     startAt(snapshot.line);
-    syncPlaybackState('playing');
   }
 
   function stop() {
     silence();
     poem = null;
-    mode = 'speech';
+    mode = 'none';
     emit({ poemId: null, status: 'idle', line: 0, word: -1, error: null, source: null });
     clearMedia();
   }
@@ -372,7 +318,6 @@ function syncMedia(poem: Poem) {
     artist: poem.poet,
     album: 'Poetry',
   });
-  syncPlaybackState('playing');
 }
 
 function syncPlaybackState(state: 'playing' | 'paused') {
@@ -384,38 +329,6 @@ function clearMedia() {
   if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = null;
   navigator.mediaSession.playbackState = 'none';
-}
-
-export function browserSpeaker(): Speaker {
-  return {
-    speak(text, options) {
-      if (typeof speechSynthesis === 'undefined') {
-        options.onerror('This browser has no speech voices.');
-        return;
-      }
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = options.lang;
-      utterance.rate = options.rate;
-      if (options.voiceURI) {
-        const voice = speechSynthesis.getVoices().find((item) => item.voiceURI === options.voiceURI);
-        if (voice) utterance.voice = voice;
-      }
-      utterance.onboundary = (event) => {
-        if (typeof event.charIndex === 'number') options.onboundary(event.charIndex);
-      };
-      utterance.onend = () => options.onend();
-      utterance.onerror = (event) => {
-        if (event.error === 'canceled' || event.error === 'interrupted') return;
-        options.onerror(event.error || 'Speech failed');
-      };
-      speechSynthesis.cancel();
-      speechSynthesis.resume();
-      speechSynthesis.speak(utterance);
-    },
-    cancel() {
-      if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
-    },
-  };
 }
 
 export function browserClip(): Clip {
@@ -447,26 +360,24 @@ export function browserClip(): Clip {
       return element()?.play();
     },
     pause() {
-      element()?.pause();
+      audio?.pause();
     },
     seek(seconds) {
-      const el = element();
-      if (!el) return;
+      if (!audio) return;
       try {
-        el.currentTime = seconds;
+        audio.currentTime = seconds;
       } catch {
         /* The element has no metadata yet. onReady seeks again. */
       }
     },
     rate(value) {
-      const el = element();
-      if (el) el.playbackRate = value;
+      if (audio) audio.playbackRate = value;
     },
     get currentTime() {
-      return element()?.currentTime ?? 0;
+      return audio?.currentTime ?? 0;
     },
     get duration() {
-      const duration = element()?.duration ?? 0;
+      const duration = audio?.duration ?? 0;
       return Number.isFinite(duration) ? duration : 0;
     },
     onTime(listener) {
@@ -492,9 +403,9 @@ export function browserClip(): Clip {
   };
 }
 
-export const player = createPlayer(browserSpeaker(), browserStore(), {
+export const player = createPlayer(browserStore(), {
   clip: browserClip(),
-  take: peekTake,
+  take: recordingTake,
 });
 
 export function bindMediaKeys(): void {

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useSyncExternalStore } from 'react';
 import { poemById } from '../catalog';
+import { recordingFor } from '../audio/recordings';
 import { lineCount, readPath } from '../lib/poems';
 import { player } from '../lib/speech';
 import { AppLink } from './Link';
@@ -10,6 +11,7 @@ let mounted = 0;
 export function PlayerBar() {
   const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
   const poem = state.poemId ? poemById(state.poemId) : undefined;
+  const credit = poem ? recordingFor(poem.id) : null;
 
   useEffect(() => {
     mounted += 1;
@@ -59,10 +61,10 @@ export function PlayerBar() {
             <span>
               Line {Math.min(state.line + 1, total)} of {total}
             </span>
-            {state.source && (
+            {state.source === 'recording' && credit && (
               <>
                 <span aria-hidden="true"> · </span>
-                <span>{state.source === 'recording' ? 'Contributed recording' : 'Device voice'}</span>
+                <span>Read by {credit.reader}</span>
               </>
             )}
           </p>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSyncExternalStore } from 'react';
 import { PageHeader, useDocumentTitle } from '@freeappstore/sdk/ui';
 import { POEMS, poemById } from '../catalog';
+import { recordingFor } from '../audio/recordings';
 import { languageByCode } from '../catalog/languages';
 import { filterPoems, lineCount } from '../lib/poems';
 import { player } from '../lib/speech';
@@ -36,6 +37,7 @@ export function ReaderPage({ id }: { id: string }) {
   }
 
   const language = languageByCode(poem.language);
+  const recording = recordingFor(poem.id);
   const playingHere = state.poemId === poem.id && state.status === 'playing';
   const saved = state.favorites.includes(poem.id);
   const resumeLine = state.progressPoemId === poem.id ? state.progressLine : 0;
@@ -100,6 +102,11 @@ export function ReaderPage({ id }: { id: string }) {
           </button>
         )}
       </div>
+      <p className="quiet">
+        {recording
+          ? `Read by ${recording.reader}. Public-domain LibriVox recording.`
+          : 'No recording of this poem yet.'}
+      </p>
       <PoemText
         poem={poem}
         activeLine={activeLine}

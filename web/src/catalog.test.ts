@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
+import { recordingFor } from './audio/recordings';
 import { POEMS, assertCatalog } from './catalog';
 import { LANGUAGES } from './catalog/languages';
 import { englishJobs, narrationText as sharedNarration } from './lib/narration.mjs';
 import { filterPoems, lineAtChar, lineAtTime, lineStartSec, narrationText, spokenLines, wordIndexAt } from './lib/poems';
-import { createPlayer, type Clip, type Speaker } from './lib/speech';
+import { createPlayer, type Clip } from './lib/speech';
 import { sanitizeLibrary, type KeyValueStore } from './lib/storage';
 
 it('ships a valid multilingual catalog', () => {
@@ -58,6 +62,7 @@ function fakeClip() {
   let playing = false;
   let url = '';
   let onTime = () => {};
+  let onEnded = () => {};
   let onError = (_message: string) => {};
   const clip: Clip = {
     load(next) {
@@ -82,7 +87,9 @@ function fakeClip() {
     onTime(listener) {
       onTime = listener;
     },
-    onEnded() {},
+    onEnded(listener) {
+      onEnded = listener;
+    },
     onError(listener) {
       onError = listener;
     },
@@ -108,6 +115,10 @@ function fakeClip() {
     fail() {
       onError('fail');
     },
+    end() {
+      playing = false;
+      onEnded();
+    },
   };
 }
 
@@ -119,60 +130,35 @@ function memoryStore(): KeyValueStore {
   };
 }
 
-function fakeSpeaker() {
-  let current: { text: string; onend: () => void; onboundary: (index: number) => void } | null = null;
-  const spoken: string[] = [];
-  const speaker: Speaker = {
-    speak(text, options) {
-      spoken.push(text);
-      current = { text, onend: options.onend, onboundary: options.onboundary };
-    },
-    cancel() {
-      current = null;
-    },
-  };
-  return {
-    speaker,
-    spoken,
-    boundary(index: number) {
-      current?.onboundary(index);
-    },
-    end() {
-      const finishing = current;
-      current = null;
-      finishing?.onend();
-    },
-  };
-}
-
-it('plays line by line, highlights a word, and stops when paused', () => {
-  const audio = fakeSpeaker();
-  const shelf = createPlayer(audio.speaker, memoryStore());
-  const poem = POEMS.find((item) => item.id === 'en-sonnet-18')!;
+it('stays quiet when a poem has no recording', () => {
+  const clip = fakeClip();
+  const shelf = createPlayer(memoryStore(), { clip: clip.clip, take: () => null });
+  const poem = POEMS.find((item) => item.id === 'ru-parus')!;
   shelf.play(poem);
-  expect(shelf.getSnapshot().status).toBe('playing');
-  expect(audio.spoken).toEqual(["Shall I compare thee to a summer's day?"]);
-  audio.boundary("Shall I compare thee to a summer's day?".indexOf('compare'));
-  expect(shelf.getSnapshot().word).toBe(2);
-  shelf.pause();
-  audio.end();
   expect(shelf.getSnapshot().status).toBe('paused');
-  expect(audio.spoken).toHaveLength(1);
-  shelf.resume();
-  expect(audio.spoken).toHaveLength(2);
-  expect(audio.spoken[1]).toBe(audio.spoken[0]);
+  expect(shelf.getSnapshot().source).toBeNull();
+  expect(shelf.getSnapshot().error).toBe('No recording of this poem yet.');
+  expect(clip.playing).toBe(false);
+  shelf.pause();
+  expect(shelf.getSnapshot().status).toBe('paused');
 });
 
-it('moves to the next poem in the queue when continue is on', () => {
-  const audio = fakeSpeaker();
-  const shelf = createPlayer(audio.speaker, memoryStore());
-  const first = POEMS.find((item) => item.id === 'ru-umom-rossiyu')!;
-  const second = POEMS.find((item) => item.id === 'ru-parus')!;
+it('moves to the next poem when the recording ends and continue is on', () => {
+  const clip = fakeClip();
+  const shelf = createPlayer(memoryStore(), {
+    clip: clip.clip,
+    take: (id) => ({ url: `/audio/${id}.mp3`, segments: [] }),
+  });
+  const first = POEMS.find((item) => item.id === 'en-sonnet-18')!;
+  const second = POEMS.find((item) => item.id === 'en-sonnet-29')!;
   shelf.play(first, { queue: [first, second] });
-  const lines = spokenLines(first);
-  for (let i = 0; i < lines.length; i++) audio.end();
-  expect(shelf.getSnapshot().poemId).toBe('ru-parus');
-  expect(audio.spoken.at(-1)).toBe('Белеет парус одинокой');
+  expect(clip.url).toBe('/audio/en-sonnet-18.mp3');
+  expect(clip.playing).toBe(true);
+  clip.end();
+  expect(shelf.getSnapshot().poemId).toBe('en-sonnet-29');
+  expect(clip.url).toBe('/audio/en-sonnet-29.mp3');
+  expect(shelf.getSnapshot().source).toBe('recording');
+  expect(shelf.getSnapshot().status).toBe('playing');
 });
 
 it('builds English narration text the workflow queues, and no Russian jobs', () => {
@@ -197,19 +183,18 @@ it('builds English narration text the workflow queues, and no Russian jobs', () 
   expect(lineAtTime(lines, [], 2, 4)).toBe(Math.floor((2 / 4) * lines.length));
 });
 
-it('plays a contributed recording and falls back to the device voice', () => {
-  const audio = fakeSpeaker();
+it('plays a recording and pauses when that file fails', () => {
   const clip = fakeClip();
   const poem = POEMS.find((item) => item.id === 'en-sonnet-18')!;
   const lines = spokenLines(poem).map((line) => line.text);
   const text = lines.join('\n');
   const second = text.indexOf(lines[1]);
-  const shelf = createPlayer(audio.speaker, memoryStore(), {
+  const shelf = createPlayer(memoryStore(), {
     clip: clip.clip,
     take: (id) =>
       id === poem.id
         ? {
-            url: 'https://example.test/en-sonnet-18.m4a',
+            url: '/audio/en-sonnet-18.mp3',
             segments: [
               [0, lines[0].length, 0, 1.5],
               [second, second + lines[1].length, 1.5, 3],
@@ -218,8 +203,7 @@ it('plays a contributed recording and falls back to the device voice', () => {
         : null,
   });
   shelf.play(poem);
-  expect(audio.spoken).toEqual([]);
-  expect(clip.url).toBe('https://example.test/en-sonnet-18.m4a');
+  expect(clip.url).toBe('/audio/en-sonnet-18.mp3');
   expect(clip.playing).toBe(true);
   expect(clip.time).toBe(0);
   expect(shelf.getSnapshot().source).toBe('recording');
@@ -227,6 +211,24 @@ it('plays a contributed recording and falls back to the device voice', () => {
   expect(shelf.getSnapshot().line).toBe(1);
   expect(shelf.getSnapshot().word).toBe(-1);
   clip.fail();
-  expect(audio.spoken[0]).toBe(lines[1]);
-  expect(shelf.getSnapshot().source).toBe('device');
+  expect(shelf.getSnapshot().status).toBe('paused');
+  expect(shelf.getSnapshot().source).toBe('recording');
+  expect(shelf.getSnapshot().error).toMatch(/did not play/);
+  expect(clip.playing).toBe(false);
+});
+
+it('ships a LibriVox file for every English poem and none for Russian', () => {
+  const audioDir = join(dirname(fileURLToPath(import.meta.url)), '../public/audio');
+  for (const poem of POEMS) {
+    const credit = recordingFor(poem.id);
+    if (poem.language === 'en') {
+      expect(credit?.reader.length).toBeGreaterThan(0);
+      const bytes = readFileSync(join(audioDir, `${poem.id}.mp3`));
+      const id3 = bytes.subarray(0, 3).toString('latin1') === 'ID3';
+      const mpeg = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+      expect(id3 || mpeg).toBe(true);
+    } else {
+      expect(credit).toBeNull();
+    }
+  }
 });

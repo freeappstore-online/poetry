@@ -59,7 +59,7 @@ async function load(): Promise<void> {
   );
 }
 
-/** Fetch published recordings. A failure leaves the shelf on the device voice and can be retried. */
+/** Fetch published Kokoro recordings. Playback does not use them. */
 export function whenReady(): Promise<void> {
   if (!COMMUNITY_SET) return Promise.resolve();
   pending ??= load().catch(() => {

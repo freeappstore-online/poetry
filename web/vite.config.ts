@@ -11,8 +11,8 @@ export default defineConfig({
     VitePWA(
       pwaOptions({
         workbox: {
-          // The narrator downloads only after a listener opts in.
-          globIgnores: ['assets/narrator.worker-*', '**/*.wasm'],
+          // The narrator is unused at runtime. Recordings load when a poem plays.
+          globIgnores: ['assets/narrator.worker-*', '**/*.wasm', '**/*.mp3'],
         },
       }),
     ),

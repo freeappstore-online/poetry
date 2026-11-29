@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { recordingFor } from './audio/recordings';
 import { POEMS, assertCatalog } from './catalog';
 import { LANGUAGES } from './catalog/languages';
+import { FORMS, POETS, audiblePoems, buildTimeline, formLabel, poetById, poetForPoem } from './catalog/poets';
 import { englishJobs, narrationText as sharedNarration } from './lib/narration.mjs';
 import { filterPoems, lineAtChar, lineAtTime, lineStartSec, narrationText, spokenLines, wordIndexAt } from './lib/poems';
 import { createPlayer, type Clip } from './lib/speech';
@@ -248,4 +249,66 @@ it('ships a recording for every English poem and only the vendored Russian ones'
     const mpeg = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
     expect(id3 || mpeg).toBe(true);
   }
+});
+
+it('gives every poem a poet and every poet a poem', () => {
+  expect(POETS).toHaveLength(16);
+  for (const poem of POEMS) {
+    expect(poetForPoem(poem)?.name).toBe(poem.poet);
+  }
+  for (const poet of POETS) {
+    expect(POEMS.some((poem) => poetForPoem(poem)?.id === poet.id)).toBe(true);
+  }
+});
+
+it('keeps every poem tag inside the known forms', () => {
+  const forms = new Set<string>(FORMS);
+  for (const poem of POEMS) {
+    for (const tag of poem.tags) expect(forms.has(tag)).toBe(true);
+  }
+  expect(formLabel('pastoral')).toBe('Pastoral');
+});
+
+it('records country, movement, and birth for Marlowe, Pushkin, and Burns', () => {
+  expect(poetById('marlowe')).toMatchObject({ movement: 'renaissance', country: 'England', birth: 1564 });
+  expect(poetById('pushkin')).toMatchObject({ movement: 'golden-age', country: 'Russia', birth: 1799 });
+  expect(POETS.filter((poet) => poet.country === 'Scotland').map((poet) => poet.id)).toEqual(['burns']);
+});
+
+it('filters the timeline by language, country, and form', () => {
+  const russian = buildTimeline(POEMS, { language: 'ru' }).flatMap((era) => era.poets.map((row) => row.poet));
+  expect(russian.some((poet) => poet.language === 'en')).toBe(false);
+  expect(russian.some((poet) => poet.id === 'pushkin')).toBe(true);
+
+  const scotland = buildTimeline(POEMS, { country: 'Scotland' });
+  expect(scotland.flatMap((era) => era.poets.map((row) => row.poet.id))).toEqual(['burns']);
+  expect(scotland.every((era) => era.poets.length > 0)).toBe(true);
+
+  const sonnets = buildTimeline(POEMS, { form: 'sonnet' }).flatMap((era) => era.poets.map((row) => row.poet.id));
+  expect(sonnets).toContain('shakespeare');
+  expect(sonnets).toContain('shelley');
+  expect(sonnets).not.toContain('blake');
+});
+
+it('orders romantic poets by birth', () => {
+  const romantic = buildTimeline(POEMS, { movement: 'romantic' });
+  expect(romantic.flatMap((era) => era.poets.map((row) => row.poet.name))).toEqual([
+    'William Blake',
+    'Robert Burns',
+    'William Wordsworth',
+    'George Gordon Byron',
+    'Percy Bysshe Shelley',
+    'Edgar Allan Poe',
+  ]);
+});
+
+it('keeps only poems that have a recording', () => {
+  const pushkin = POEMS.filter((poem) => poetForPoem(poem)?.id === 'pushkin');
+  const audible = audiblePoems(pushkin).map((poem) => poem.id);
+  expect(audible).toContain('ru-ya-vas-lyubil');
+  expect(audible).not.toContain('ru-zimnee-utro');
+  expect(audiblePoems(POEMS).map((poem) => poem.id)).not.toContain('ru-parus');
+
+  const lermontov = POEMS.filter((poem) => poetForPoem(poem)?.id === 'lermontov');
+  expect(audiblePoems(lermontov)).toEqual([]);
 });

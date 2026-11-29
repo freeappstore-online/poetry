@@ -59,3 +59,32 @@ export function ClearIcon() {
     </svg>
   );
 }
+
+export function LibraryIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M12 6.2c-1.8-1.2-4-1.8-6.5-1.8v13.2c2.5 0 4.7.6 6.5 1.8 1.8-1.2 4-1.8 6.5-1.8V4.4c-2.5 0-4.7.6-6.5 1.8z" />
+      <path d="M12 6.2v13.2" />
+    </svg>
+  );
+}
+
+export function ListeningIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <line x1="4" y1="8" x2="20" y2="8" />
+      <line x1="4" y1="16" x2="20" y2="16" />
+      <circle cx="9" cy="8" r="2.2" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="16" r="2.2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function PersonIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="8" r="3.2" />
+      <path d="M5.5 19.5v-1.2a6.5 6.5 0 0 1 13 0v1.2" />
+    </svg>
+  );
+}

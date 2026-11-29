@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import { EmptyState, PageHeader } from '@freeappstore/sdk/ui';
+import { useDocumentTitle } from '@freeappstore/sdk/ui';
 import { poemById } from '../catalog';
-import { languageLabel, readPath } from '../lib/poems';
 import { player } from '../lib/speech';
-import { AppLink } from '../components/Link';
+import { PoemCard } from '../components/PoemCard';
+import { TopBar } from '../components/TopBar';
 import type { Poem } from '../catalog/types';
 
 export function LibraryPage() {
@@ -12,53 +12,66 @@ export function LibraryPage() {
   const recent = idsToPoems(state.recent).filter((poem) => !state.favorites.includes(poem.id));
   const progress = state.progressPoemId ? poemById(state.progressPoemId) : undefined;
   const empty = favorites.length === 0 && recent.length === 0 && !progress;
-  const showRecent = recent.length > 0;
+  useDocumentTitle('Library — Poetry');
 
   return (
-    <div className="screen">
-      <PageHeader
-        title="Library"
-        description="Saved poems and what you opened last stay on this device."
-      />
-      {empty ? (
-        <EmptyState title="Nothing saved yet" message="Open a poem and tap the bookmark. It stays on this device." />
-      ) : (
-        <div>
-          {progress ? (
+    <>
+      <TopBar title="Library" />
+      <main className="screen" id="content">
+        {empty ? (
+          <p className="quiet">Nothing saved yet. Open a poem and tap the bookmark. It stays on this device.</p>
+        ) : (
+          <div>
+            {progress ? (
+              <section className="library-section">
+                <h2 className="kicker">Continue</h2>
+                <ul className="poem-list">
+                  <PoemCard
+                    poem={progress}
+                    favorite={state.favorites.includes(progress.id)}
+                    playing={state.poemId === progress.id && state.status === 'playing'}
+                  />
+                </ul>
+              </section>
+            ) : null}
             <section className="library-section">
-              <h2>Continue</h2>
-              <PoemLink poem={progress} detail={`Line ${state.progressLine + 1}`} />
+              <h2 className="kicker">Saved</h2>
+              {favorites.length === 0 ? (
+                <p className="quiet">No saved poems yet.</p>
+              ) : (
+                <ul className="poem-list">
+                  {favorites.map((poem) => (
+                    <PoemCard
+                      key={poem.id}
+                      poem={poem}
+                      queue={favorites}
+                      favorite
+                      playing={state.poemId === poem.id && state.status === 'playing'}
+                    />
+                  ))}
+                </ul>
+              )}
             </section>
-          ) : null}
-          <section className="library-section">
-            <h2>Saved</h2>
-            {favorites.length === 0 ? (
-              <p className="quiet">No saved poems yet.</p>
-            ) : (
-              <ul className="link-list">
-                {favorites.map((poem) => (
-                  <li key={poem.id}>
-                    <PoemLink poem={poem} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          {showRecent ? (
-            <section className="library-section">
-              <h2>Recent</h2>
-              <ul className="link-list">
-                {recent.map((poem) => (
-                  <li key={poem.id}>
-                    <PoemLink poem={poem} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </div>
-      )}
-    </div>
+            {recent.length > 0 ? (
+              <section className="library-section">
+                <h2 className="kicker">Recent</h2>
+                <ul className="poem-list">
+                  {recent.map((poem) => (
+                    <PoemCard
+                      key={poem.id}
+                      poem={poem}
+                      queue={recent}
+                      favorite={false}
+                      playing={state.poemId === poem.id && state.status === 'playing'}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+        )}
+      </main>
+    </>
   );
 }
 
@@ -67,16 +80,4 @@ function idsToPoems(ids: string[]): Poem[] {
     const poem = poemById(id);
     return poem ? [poem] : [];
   });
-}
-
-function PoemLink({ poem, detail }: { poem: Poem; detail?: string }) {
-  const meta = detail
-    ? `${poem.poet} · ${languageLabel(poem.language)} · ${detail}`
-    : `${poem.poet} · ${languageLabel(poem.language)}`;
-  return (
-    <AppLink href={readPath(poem.id)} className="library-link">
-      <span className="poem-row-title" lang={poem.language}>{poem.title}</span>
-      <span className="poem-row-meta">{meta}</span>
-    </AppLink>
-  );
 }

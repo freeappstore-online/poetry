@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSyncExternalStore } from 'react';
-import { EmptyState, PageHeader } from '@freeappstore/sdk/ui';
+import { useDocumentTitle } from '@freeappstore/sdk/ui';
 import { POEMS } from '../catalog';
 import { LANGUAGES } from '../catalog/languages';
-import { filterPoems, firstLine, languageLabel, readPath, type PoemSort } from '../lib/poems';
+import { filterPoems, readPath, type PoemSort } from '../lib/poems';
 import { player } from '../lib/speech';
 import { AppLink } from '../components/Link';
-import { BookmarkIcon, ClearIcon, PauseIcon, PlayIcon } from '../components/icons';
-import type { Poem } from '../catalog/types';
+import { PoemCard } from '../components/PoemCard';
+import { TopBar } from '../components/TopBar';
+import { ClearIcon } from '../components/icons';
 
 export function CatalogPage() {
   const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
   const [search, setSearch] = useState('');
   const [language, setLanguage] = useState('');
   const [sort, setSort] = useState<PoemSort>('poet');
+  useDocumentTitle('Poetry');
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -32,72 +34,77 @@ export function CatalogPage() {
     [search, language, sort],
   );
   const continuePoem = state.progressPoemId ? POEMS.find((poem) => poem.id === state.progressPoemId) : undefined;
+  const filtering = Boolean(search || language);
 
   return (
-    <div className="screen">
-      <PageHeader
-        title="Poems"
-        description="Read along, or play the recording. English poems have a public-domain reading. Russian poems are text until a recording is added."
-      />
+    <>
+      <TopBar />
+      <main className="screen" id="content">
+        {continuePoem && state.progressLine > 0 ? (
+          <section className="shelf" aria-labelledby="continue-heading">
+            <h2 id="continue-heading" className="kicker">Continue</h2>
+            <AppLink href={readPath(continuePoem.id)} className="continue-card">
+              <span className="continue-title" lang={continuePoem.language}>{continuePoem.title}</span>
+              <span className="continue-sub">
+                {continuePoem.poet} · line {state.progressLine + 1}
+              </span>
+            </AppLink>
+          </section>
+        ) : null}
 
-      {continuePoem && state.progressLine > 0 && (
-        <AppLink href={readPath(continuePoem.id)} className="continue-card">
-          <span className="continue-kicker">Continue</span>
-          <span className="continue-title" lang={continuePoem.language}>{continuePoem.title}</span>
-          <span className="continue-sub">
-            {continuePoem.poet} · line {state.progressLine + 1}
-          </span>
-        </AppLink>
-      )}
-
-      <div className="toolbar">
-        <label className="search-label" htmlFor="poem-search">
-          Search poems
-        </label>
-        <input
-          id="poem-search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Title, poet, or a line"
-          className="search-input"
-          type="search"
-        />
-        <div className="chip-row" role="group" aria-label="Language">
-          <Chip pressed={language === ''} onClick={() => setLanguage('')}>
-            All
-          </Chip>
-          {LANGUAGES.map((item) => (
-            <Chip key={item.code} pressed={language === item.code} onClick={() => setLanguage(item.code)}>
-              {item.nativeName}
+        <section className="hero">
+          <h1 className="hero-title">
+            Poems to read
+            <br />
+            <em>and hear.</em>
+          </h1>
+          <p className="hero-sub">
+            English poems have a public-domain reading. Russian poems are text until a recording is added.
+          </p>
+          <div className="filters">
+            <input
+              id="poem-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Title, poet, or a line"
+              aria-label="Search poems"
+              className="search-input"
+              type="search"
+            />
+            <label className="sort-label" htmlFor="poem-sort">
+              <span className="sr-only">Sort</span>
+              <select
+                id="poem-sort"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as PoemSort)}
+              >
+                <option value="poet">Poet</option>
+                <option value="title">Title</option>
+                <option value="year">Year</option>
+              </select>
+            </label>
+          </div>
+          <div className="chip-row" role="group" aria-label="Language">
+            <Chip pressed={language === ''} onClick={() => setLanguage('')}>
+              All
             </Chip>
-          ))}
-        </div>
-        <label className="sort-label" htmlFor="poem-sort">
-          Sort
-          <select
-            id="poem-sort"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as PoemSort)}
-          >
-            <option value="poet">Poet</option>
-            <option value="title">Title</option>
-            <option value="year">Year</option>
-          </select>
-        </label>
-      </div>
+            {LANGUAGES.map((item) => (
+              <Chip key={item.code} pressed={language === item.code} onClick={() => setLanguage(item.code)}>
+                {item.nativeName}
+              </Chip>
+            ))}
+          </div>
+        </section>
 
-      <p className="result-count" aria-live="polite">
-        {poems.length} {poems.length === 1 ? 'poem' : 'poems'}
-      </p>
-
-      {poems.length === 0 ? (
-        <EmptyState
-          title="Nothing matches"
-          message="Try another language, or search for a poet."
-          action={
+        <h2 className="kicker">
+          {filtering ? `${poems.length} ${poems.length === 1 ? 'poem' : 'poems'}` : 'All poems'}
+        </h2>
+        {poems.length === 0 ? (
+          <div className="empty">
+            <p>Nothing matches. Try another language, or search for a poet.</p>
             <button
               type="button"
-              className="icon-button"
+              className="tap"
               aria-label="Clear filters"
               onClick={() => {
                 setSearch('');
@@ -106,16 +113,22 @@ export function CatalogPage() {
             >
               <ClearIcon />
             </button>
-          }
-        />
-      ) : (
-        <ul className="poem-list">
-          {poems.map((poem) => (
-            <PoemRow key={poem.id} poem={poem} queue={poems} favorite={state.favorites.includes(poem.id)} playing={state.poemId === poem.id && state.status === 'playing'} />
-          ))}
-        </ul>
-      )}
-    </div>
+          </div>
+        ) : (
+          <ul className="poem-list">
+            {poems.map((poem) => (
+              <PoemCard
+                key={poem.id}
+                poem={poem}
+                queue={poems}
+                favorite={state.favorites.includes(poem.id)}
+                playing={state.poemId === poem.id && state.status === 'playing'}
+              />
+            ))}
+          </ul>
+        )}
+      </main>
+    </>
   );
 }
 
@@ -132,49 +145,5 @@ function Chip({
     <button type="button" className="chip" aria-pressed={pressed} onClick={onClick}>
       {children}
     </button>
-  );
-}
-
-function PoemRow({
-  poem,
-  queue,
-  favorite,
-  playing,
-}: {
-  poem: Poem;
-  queue: Poem[];
-  favorite: boolean;
-  playing: boolean;
-}) {
-  return (
-    <li className="poem-row">
-      <AppLink href={readPath(poem.id)} className="poem-row-main">
-        <span className="poem-row-title" lang={poem.language}>{poem.title}</span>
-        <span className="poem-row-meta">
-          {poem.poet} · {poem.year} · {languageLabel(poem.language)}
-        </span>
-        <span className="poem-row-line">{firstLine(poem)}</span>
-      </AppLink>
-      <div className="poem-row-actions">
-        <button
-          type="button"
-          className="play-button"
-          aria-label={playing ? `Pause ${poem.title}` : `Play ${poem.title}`}
-          aria-pressed={playing}
-          onClick={() => player.toggle(poem, queue)}
-        >
-          {playing ? <PauseIcon /> : <PlayIcon />}
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-pressed={favorite}
-          aria-label={favorite ? `Remove ${poem.title} from library` : `Save ${poem.title} to library`}
-          onClick={() => player.toggleFavorite(poem.id)}
-        >
-          <BookmarkIcon filled={favorite} />
-        </button>
-      </div>
-    </li>
   );
 }

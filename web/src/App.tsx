@@ -1,33 +1,43 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { type NavItem, Shell } from '@freeappstore/sdk/ui';
+import { useEffect, useRef, useState } from 'react';
+import { ProfilePage, useDocumentTitle } from '@freeappstore/sdk/ui';
 import { fas } from './fas';
-import { poemById } from './catalog';
 import { CatalogPage } from './pages/CatalogPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { ReaderPage } from './pages/ReaderPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { PlayerBar } from './components/PlayerBar';
 import { NavigateContext } from './components/navigate';
+import { profileReturnPath, rememberProfileReturn, TopBar } from './components/TopBar';
 import { bindMediaKeys, player } from './lib/speech';
 
-const NAV: NavItem[] = [
-  { label: 'Poems', href: '/', title: 'Poetry' },
-  { label: 'Library', href: '/library', title: 'Library — Poetry' },
-  { label: 'Listening', href: '/listening', title: 'Listening — Poetry' },
-];
-
-function screenFor(path: string) {
+function screenFor(path: string, closeProfile: () => void) {
   if (path === '/library') return <LibraryPage />;
   if (path === '/listening') return <SettingsPage />;
+  if (path === '/profile') return <ProfileScreen onClose={closeProfile} />;
   const match = path.match(/^\/read\/([^/]+)\/?$/);
   if (match) return <ReaderPage id={decodeURIComponent(match[1])} />;
   return <CatalogPage />;
 }
 
+function ProfileScreen({ onClose }: { onClose: () => void }) {
+  useDocumentTitle('Profile — Poetry');
+  return (
+    <>
+      <TopBar onCloseProfile={onClose} />
+      <main className="screen" id="content">
+        <ProfilePage
+          app={fas}
+          appName="Poetry"
+          about="Read and listen to public-domain poems. English readings are LibriVox. Saved poems and your place stay on this device."
+        />
+      </main>
+    </>
+  );
+}
+
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname);
-  const snapshot = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
-  const playerOpen = Boolean(snapshot.poemId && poemById(snapshot.poemId));
+  const skipFocus = useRef(true);
 
   useEffect(() => {
     const sync = () => setPath(window.location.pathname);
@@ -52,20 +62,33 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  useEffect(() => {
+    if (skipFocus.current) {
+      skipFocus.current = false;
+      return;
+    }
+    const heading = document.querySelector('h1');
+    if (!(heading instanceof HTMLElement)) return;
+    if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, [path]);
+
   const navigate = (href: string) => {
     const url = new URL(href, window.location.origin);
+    if (url.pathname === '/profile' && window.location.pathname !== '/profile') {
+      rememberProfileReturn(window.location.pathname);
+    }
     window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
     setPath(url.pathname);
   };
 
   return (
     <NavigateContext.Provider value={navigate}>
-      <Shell app={fas} appName="Poetry" nav={NAV} onNavigate={navigate} statusBar={false}>
-        <div className={playerOpen ? 'app-frame has-player' : 'app-frame'}>
-          {screenFor(path)}
-          <PlayerBar />
-        </div>
-      </Shell>
+      <a className="skip-link" href="#content">Skip to content</a>
+      <div className="app-frame">
+        {screenFor(path, () => navigate(profileReturnPath()))}
+        <PlayerBar />
+      </div>
     </NavigateContext.Provider>
   );
 }

@@ -12,6 +12,7 @@ export function AppLink({
   children: ReactNode;
   lang?: string;
   'aria-label'?: string;
+  'aria-current'?: 'page' | undefined;
 }) {
   const navigate = useContext(NavigateContext);
   return (

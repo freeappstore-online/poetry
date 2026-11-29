@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useSyncExternalStore } from 'react';
-import { PageHeader, useDocumentTitle } from '@freeappstore/sdk/ui';
+import { useDocumentTitle } from '@freeappstore/sdk/ui';
 import { POEMS, poemById } from '../catalog';
 import { recordingFor } from '../audio/recordings';
 import { languageByCode } from '../catalog/languages';
-import { filterPoems, lineCount } from '../lib/poems';
+import { filterPoems } from '../lib/poems';
 import { player } from '../lib/speech';
 import { PoemText } from '../components/PoemText';
-import { AppLink } from '../components/Link';
-import { BookmarkIcon, FollowIcon, PauseIcon, PlayIcon, ResumeIcon, SkipIcon } from '../components/icons';
+import { TopBar } from '../components/TopBar';
+import { BookmarkIcon, FollowIcon, PauseIcon, PlayIcon, ResumeIcon } from '../components/icons';
 
 export function ReaderPage({ id }: { id: string }) {
   const poem = poemById(id);
@@ -28,12 +28,12 @@ export function ReaderPage({ id }: { id: string }) {
 
   if (!poem) {
     return (
-      <div className="screen">
-        <PageHeader title="Poem not found" description="That poem is not on this shelf." />
-        <AppLink href="/" className="icon-button" aria-label="Back to poems">
-          <SkipIcon dir="back" />
-        </AppLink>
-      </div>
+      <>
+        <TopBar title="Poem not found" />
+        <main className="screen" id="content">
+          <p className="quiet">That poem is not on this shelf.</p>
+        </main>
+      </>
     );
   }
 
@@ -48,7 +48,7 @@ export function ReaderPage({ id }: { id: string }) {
 
   return (
     <div
-      className="screen"
+      className="reader-screen"
       onWheel={() => {
         if (state.follow) setSuspended(true);
       }}
@@ -56,75 +56,64 @@ export function ReaderPage({ id }: { id: string }) {
         if (state.follow) setSuspended(true);
       }}
     >
-      <p className="back-row">
-        <AppLink href="/" className="icon-button" aria-label="Back to poems">
-          <SkipIcon dir="back" />
-        </AppLink>
-      </p>
-      <PageHeader
-        title={<span lang={poem.language}>{poem.title}</span>}
-        description={
+      <TopBar
+        title={poem.title}
+        subtitle={`${poem.poet} · ${poem.year}${language ? ` · ${language.name}` : ''}`}
+        lang={poem.language}
+        actions={
           <>
-            {poem.poet} · {poem.year}
-            {language ? ` · ${language.name}` : ''}
+            <button
+              type="button"
+              className="tap-play"
+              aria-label={playingHere ? 'Pause' : 'Play'}
+              aria-pressed={playingHere}
+              onClick={() => player.toggle(poem, queue)}
+            >
+              {playingHere ? <PauseIcon /> : <PlayIcon />}
+            </button>
+            <button
+              type="button"
+              className="tap"
+              aria-pressed={saved}
+              aria-label={saved ? 'Remove from library' : 'Save to library'}
+              onClick={() => player.toggleFavorite(poem.id)}
+            >
+              <BookmarkIcon filled={saved} />
+            </button>
+            {resumeLine > 0 && !playingHere ? (
+              <button
+                type="button"
+                className="tap"
+                aria-label={`Resume from line ${resumeLine + 1}`}
+                onClick={() => player.play(poem, { fromLine: resumeLine, queue })}
+              >
+                <ResumeIcon />
+              </button>
+            ) : null}
+            {suspended && state.follow && state.poemId === poem.id && state.status === 'playing' ? (
+              <button type="button" className="tap" aria-label="Follow the audio" onClick={() => setSuspended(false)}>
+                <FollowIcon />
+              </button>
+            ) : null}
           </>
         }
       />
-      <div className="reader-controls">
-        <button
-          type="button"
-          className="play-button"
-          aria-label={playingHere ? 'Pause' : 'Play'}
-          aria-pressed={playingHere}
-          onClick={() => player.toggle(poem, queue)}
-        >
-          {playingHere ? <PauseIcon /> : <PlayIcon />}
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-pressed={saved}
-          aria-label={saved ? 'Remove from library' : 'Save to library'}
-          onClick={() => player.toggleFavorite(poem.id)}
-        >
-          <BookmarkIcon filled={saved} />
-        </button>
-        {resumeLine > 0 && !playingHere && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`Resume from line ${resumeLine + 1}`}
-            onClick={() => player.play(poem, { fromLine: resumeLine, queue })}
-          >
-            <ResumeIcon />
-          </button>
-        )}
-        {suspended && state.follow && state.poemId === poem.id && state.status === 'playing' && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Follow the audio"
-            onClick={() => setSuspended(false)}
-          >
-            <FollowIcon />
-          </button>
-        )}
-        <span className="reader-count">{lineCount(poem)} lines</span>
-      </div>
-      <p className="quiet">
-        {recording
-          ? `Read by ${recording.reader}. Public-domain LibriVox recording.`
-          : 'No recording of this poem yet.'}
-      </p>
-      <PoemText
-        poem={poem}
-        activeLine={activeLine}
-        activeWord={activeWord}
-        onSeek={(line) => {
-          if (state.poemId !== poem.id) player.play(poem, { fromLine: line, queue });
-          else player.seekLine(line);
-        }}
-      />
+      <main className="screen" id="content">
+        <p className="quiet">
+          {recording
+            ? `Read by ${recording.reader}. Public-domain LibriVox recording.`
+            : 'No recording of this poem yet.'}
+        </p>
+        <PoemText
+          poem={poem}
+          activeLine={activeLine}
+          activeWord={activeWord}
+          onSeek={(line) => {
+            if (state.poemId !== poem.id) player.play(poem, { fromLine: line, queue });
+            else player.seekLine(line);
+          }}
+        />
+      </main>
     </div>
   );
 }

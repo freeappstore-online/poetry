@@ -300,6 +300,9 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
 .poem-row-main { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
 .poem-row-title, .continue-title { font-family: var(--font-display); font-size: 1.15rem; line-height: 1.25; }
 .poem-row-meta, .continue-sub, .poem-row-line { color: var(--muted); font-size: 0.85rem; }
+.audio-yes, .audio-no { white-space: nowrap; }
+.audio-yes { color: var(--accent); font-weight: 700; }
+.audio-yes svg { display: inline-block; margin-right: 0.2rem; vertical-align: -0.15em; }
 .poem-row-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .poem-row-actions { display: flex; align-items: center; gap: 0.1rem; }
 .continue-card { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.85rem 1rem; }

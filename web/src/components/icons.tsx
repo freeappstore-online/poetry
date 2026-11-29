@@ -60,6 +60,16 @@ export function ClearIcon() {
   );
 }
 
+export function AudioIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M4 9h3.2L12 5.2v13.6L7.2 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" />
+      <path d="M16.2 8.2a5 5 0 0 1 0 7.6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M18.8 5.6a8.5 8.5 0 0 1 0 12.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function LibraryIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">

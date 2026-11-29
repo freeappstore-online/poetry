@@ -1,55 +1,70 @@
-import { useEffect, useState } from "react";
-import { initApp } from "@freeappstore/sdk";
-import { type NavItem, PageHeader, Shell } from "@freeappstore/sdk/ui";
+import { useEffect, useState } from 'react';
+import { initApp } from '@freeappstore/sdk';
+import { type NavItem, Shell } from '@freeappstore/sdk/ui';
+import { CatalogPage } from './pages/CatalogPage';
+import { LibraryPage } from './pages/LibraryPage';
+import { ReaderPage } from './pages/ReaderPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { PlayerBar } from './components/PlayerBar';
+import { NavigateContext } from './components/navigate';
+import { bindMediaKeys, player } from './lib/speech';
 
-// "poetry" is replaced by the CLI scaffold or deployment flow with this app's id.
-export const fas = initApp({ appId: "poetry" });
+export const fas = initApp({ appId: 'poetry' });
 
-// The app's screens. Shell renders them as the navbar: a <nav> in its topbar
-// with the current screen highlighted, collapsing to a menu on phones.
-// Add one entry per primary screen; `title` becomes the browser tab title.
 const NAV: NavItem[] = [
-  { label: "Home", href: "/", title: "poetry" },
-  { label: "About", href: "/about", title: "About — poetry" },
+  { label: 'Poems', href: '/', title: 'Poetry' },
+  { label: 'Library', href: '/library', title: 'Library — Poetry' },
+  { label: 'Listening', href: '/listening', title: 'Listening — Poetry' },
 ];
+
+function screenFor(path: string) {
+  if (path === '/library') return <LibraryPage />;
+  if (path === '/listening') return <SettingsPage />;
+  const match = path.match(/^\/read\/([^/]+)\/?$/);
+  if (match) return <ReaderPage id={decodeURIComponent(match[1])} />;
+  return <CatalogPage />;
+}
 
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname);
 
-  // Keep the screen in step with the browser's back and forward buttons.
   useEffect(() => {
     const sync = () => setPath(window.location.pathname);
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
   }, []);
 
-  // Nav clicks switch screens without a page load. Shell scrolls to the top
-  // and moves focus to the new screen's PageHeader.
+  useEffect(() => {
+    bindMediaKeys();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A') return;
+      const snapshot = player.getSnapshot();
+      if (!snapshot.poemId) return;
+      event.preventDefault();
+      if (snapshot.status === 'playing') player.pause();
+      else player.resume();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const navigate = (href: string) => {
-    window.history.pushState(null, "", href);
-    setPath(window.location.pathname);
+    const url = new URL(href, window.location.origin);
+    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    setPath(url.pathname);
   };
 
   return (
-    <Shell app={fas} appName={"poetry"} nav={NAV} onNavigate={navigate}>
-      <div className="mx-auto w-full max-w-3xl p-4 sm:p-8">
-        {path === "/about" ? <About /> : <Home />}
-      </div>
-    </Shell>
-  );
-}
-
-function Home() {
-  return <PageHeader title={"Welcome to poetry"} description="Edit web/src/App.tsx to get started." />;
-}
-
-function About() {
-  return (
-    <>
-      <PageHeader title="About" />
-      <p style={{ color: "var(--muted)" }}>
-        poetry is a free app on <a href="https://freeappstore.online">FreeAppStore</a>.
-      </p>
-    </>
+    <NavigateContext.Provider value={navigate}>
+      <Shell app={fas} appName="Poetry" nav={NAV} onNavigate={navigate}>
+        <div className="app-frame">
+          {screenFor(path)}
+          <PlayerBar />
+        </div>
+      </Shell>
+    </NavigateContext.Provider>
   );
 }

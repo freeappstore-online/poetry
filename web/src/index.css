@@ -133,7 +133,7 @@ h3 {
   font-family: var(--font-display);
 }
 html { overflow-wrap: anywhere; }
-body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 img, video, canvas { max-width: 100%; }
 
 .app-frame { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -226,7 +226,8 @@ h1 [lang="ru"] {
 .poem-word[data-on="true"] { background: var(--accent-soft); border-radius: 0.2rem; }
 .player-bar {
   position: sticky;
-  bottom: env(safe-area-inset-bottom, 0px);
+  /* Shell's status bar is sticky at the viewport bottom: 0.7rem text, 0.8rem padding, 1px border. */
+  bottom: calc(1.5rem + 1px + env(safe-area-inset-bottom, 0px));
   z-index: 30;
   border-top: 1px solid var(--line);
   background: var(--panel);
@@ -247,8 +248,12 @@ h1 [lang="ru"] {
 .settings-form input[type="range"] { width: 100%; }
 .rate-value { color: var(--ink); font-weight: 700; }
 .check-row { flex-direction: row !important; align-items: center; gap: 0.6rem !important; color: var(--ink) !important; min-height: 44px; }
-.about-block { margin-top: 2rem; max-width: 40rem; }
-.about-block h2, .library-section h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
+.about-block, .contribute { margin-top: 2rem; max-width: 40rem; }
+.contribute { display: flex; flex-direction: column; gap: 0.75rem; }
+.contribute h2, .about-block h2, .library-section h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
+.contribute p { margin: 0; }
+.button-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.contribute-signed-in { display: flex; flex-direction: column; gap: 0.75rem; }
 .library-section { margin-bottom: 1.5rem; }
 .library-link { padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.15rem; }
 .sr-only {
@@ -266,5 +271,4 @@ h1 [lang="ru"] {
   .poem-row { flex-direction: column; }
   .poem-row-actions { flex-direction: row; }
 }
-
 }

@@ -5,7 +5,9 @@ Read and listen to poems. English and Russian are on the shelf; any language can
 **Category:** Learning  
 **Live:** [poetry.freeappstore.online](https://poetry.freeappstore.online)
 
-Listening uses a voice already on the device (`speechSynthesis`). The line being read is highlighted. Tap a line to start there. Speed, follow-along, and “continue to the next poem” are remembered on the device, with favorites and your place in a poem. Nothing is uploaded.
+Listening highlights the line being read. Tap a line to start there. Speed, follow-along, and “continue to the next poem” are remembered on the device, with favorites and your place in a poem.
+
+An English poem plays a contributed recording when one has been published. Until then, and for every other language, playback uses a voice already on the device (`speechSynthesis`). On Listening, a signed-in person can generate the missing English recordings on their own device. Russian is not queued: the shared narration model has no Russian voice. The job set is `communitySet` in `web/src/audio/config.json`, filled by the Community narration jobs workflow.
 
 ## Development
 

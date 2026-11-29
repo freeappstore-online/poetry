@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSyncExternalStore } from 'react';
 import { PageHeader } from '@freeappstore/sdk/ui';
 import { LANGUAGES } from '../catalog/languages';
 import { POEMS } from '../catalog';
+import { COMMUNITY_SET } from '../lib/communityAudio';
 import { player } from '../lib/speech';
+
+const ContributePanel = lazy(() =>
+  import('../components/ContributePanel').then((mod) => ({ default: mod.ContributePanel })),
+);
 
 interface DeviceVoice {
   voiceURI: string;
@@ -36,7 +41,7 @@ export function SettingsPage() {
     <div className="screen">
       <PageHeader
         title="Listening"
-        description="Playback uses a voice already on this device. Nothing is sent to a server."
+        description="English poems play a contributed recording when one is published. Everything else uses a voice already on this device."
       />
       <form
         className="settings-form"
@@ -97,6 +102,24 @@ export function SettingsPage() {
           );
         })}
       </form>
+      <section className="contribute">
+        <h2>Contribute a voice</h2>
+        <p>
+          Anyone signed in can generate an English recording on this device. The platform publishes
+          the first one it accepts, and every listener hears that. Russian stays on the device voice:
+          the shared narration model has no Russian voice yet.
+        </p>
+        {COMMUNITY_SET ? (
+          <Suspense fallback={<p className="quiet">Loading contributor tools…</p>}>
+            <ContributePanel />
+          </Suspense>
+        ) : (
+          <p className="quiet">
+            English recordings are registered from this app’s repository. Until one is published,
+            playback uses the device voice.
+          </p>
+        )}
+      </section>
       <section className="about-block">
         <h2>About the shelf</h2>
         <p>

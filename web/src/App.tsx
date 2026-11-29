@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { initApp } from '@freeappstore/sdk';
 import { type NavItem, Shell } from '@freeappstore/sdk/ui';
+import { fas } from './fas';
 import { CatalogPage } from './pages/CatalogPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { ReaderPage } from './pages/ReaderPage';
@@ -8,8 +8,6 @@ import { SettingsPage } from './pages/SettingsPage';
 import { PlayerBar } from './components/PlayerBar';
 import { NavigateContext } from './components/navigate';
 import { bindMediaKeys, player } from './lib/speech';
-
-export const fas = initApp({ appId: 'poetry' });
 
 const NAV: NavItem[] = [
   { label: 'Poems', href: '/', title: 'Poetry' },

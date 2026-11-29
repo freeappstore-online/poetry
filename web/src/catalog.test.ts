@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import { POEMS, assertCatalog } from './catalog';
 import { LANGUAGES } from './catalog/languages';
-import { filterPoems, spokenLines, wordIndexAt } from './lib/poems';
-import { createPlayer, type Speaker } from './lib/speech';
+import { englishJobs, narrationText as sharedNarration } from './lib/narration.mjs';
+import { filterPoems, lineAtChar, lineAtTime, lineStartSec, narrationText, spokenLines, wordIndexAt } from './lib/poems';
+import { createPlayer, type Clip, type Speaker } from './lib/speech';
 import { sanitizeLibrary, type KeyValueStore } from './lib/storage';
 
 it('ships a valid multilingual catalog', () => {
@@ -50,6 +51,65 @@ it('keeps listening preferences inside safe bounds', () => {
   expect(sanitizeLibrary({ rate: 0 }).rate).toBe(0.5);
   expect(sanitizeLibrary({ favorites: ['en-ozymandias', 3] }).favorites).toEqual(['en-ozymandias']);
 });
+
+function fakeClip() {
+  let time = 0;
+  const duration = 12;
+  let playing = false;
+  let url = '';
+  let onTime = () => {};
+  let onError = (_message: string) => {};
+  const clip: Clip = {
+    load(next) {
+      url = next;
+    },
+    play() {
+      playing = true;
+    },
+    pause() {
+      playing = false;
+    },
+    seek(seconds) {
+      time = seconds;
+    },
+    rate() {},
+    get currentTime() {
+      return time;
+    },
+    get duration() {
+      return duration;
+    },
+    onTime(listener) {
+      onTime = listener;
+    },
+    onEnded() {},
+    onError(listener) {
+      onError = listener;
+    },
+    onReady(listener) {
+      listener(duration);
+    },
+  };
+  return {
+    clip,
+    get url() {
+      return url;
+    },
+    get time() {
+      return time;
+    },
+    get playing() {
+      return playing;
+    },
+    setTime(next: number) {
+      time = next;
+      onTime();
+    },
+    fail() {
+      onError('fail');
+    },
+  };
+}
 
 function memoryStore(): KeyValueStore {
   const saved = new Map<string, string>();
@@ -113,4 +173,60 @@ it('moves to the next poem in the queue when continue is on', () => {
   for (let i = 0; i < lines.length; i++) audio.end();
   expect(shelf.getSnapshot().poemId).toBe('ru-parus');
   expect(audio.spoken.at(-1)).toBe('Белеет парус одинокой');
+});
+
+it('builds English narration text the workflow queues, and no Russian jobs', () => {
+  const { jobs, skipped } = englishJobs(POEMS);
+  expect(skipped).toEqual([]);
+  expect(jobs.map((job) => job.key)).toEqual(POEMS.filter((poem) => poem.language === 'en').map((poem) => poem.id));
+  expect(jobs.some((job) => job.key.startsWith('ru-'))).toBe(false);
+  for (const poem of POEMS) {
+    expect(narrationText(poem)).toBe(sharedNarration(poem));
+  }
+  const sonnet = POEMS.find((poem) => poem.id === 'en-sonnet-18')!;
+  const lines = spokenLines(sonnet).map((line) => line.text);
+  const text = narrationText(sonnet);
+  expect(lineAtChar(lines, 0)).toBe(0);
+  expect(lineAtChar(lines, text.indexOf(lines[1]))).toBe(1);
+  const segments = [
+    [0, lines[0].length, 0, 1.5],
+    [text.indexOf(lines[1]), text.indexOf(lines[1]) + lines[1].length, 1.5, 3],
+  ] as const;
+  expect(lineStartSec(lines, segments, 1, 0)).toBe(1.5);
+  expect(lineAtTime(lines, segments, 1.6, 3)).toBe(1);
+  expect(lineAtTime(lines, [], 2, 4)).toBe(Math.floor((2 / 4) * lines.length));
+});
+
+it('plays a contributed recording and falls back to the device voice', () => {
+  const audio = fakeSpeaker();
+  const clip = fakeClip();
+  const poem = POEMS.find((item) => item.id === 'en-sonnet-18')!;
+  const lines = spokenLines(poem).map((line) => line.text);
+  const text = lines.join('\n');
+  const second = text.indexOf(lines[1]);
+  const shelf = createPlayer(audio.speaker, memoryStore(), {
+    clip: clip.clip,
+    take: (id) =>
+      id === poem.id
+        ? {
+            url: 'https://example.test/en-sonnet-18.m4a',
+            segments: [
+              [0, lines[0].length, 0, 1.5],
+              [second, second + lines[1].length, 1.5, 3],
+            ],
+          }
+        : null,
+  });
+  shelf.play(poem);
+  expect(audio.spoken).toEqual([]);
+  expect(clip.url).toBe('https://example.test/en-sonnet-18.m4a');
+  expect(clip.playing).toBe(true);
+  expect(clip.time).toBe(0);
+  expect(shelf.getSnapshot().source).toBe('recording');
+  clip.setTime(1.6);
+  expect(shelf.getSnapshot().line).toBe(1);
+  expect(shelf.getSnapshot().word).toBe(-1);
+  clip.fail();
+  expect(audio.spoken[0]).toBe(lines[1]);
+  expect(shelf.getSnapshot().source).toBe('device');
 });

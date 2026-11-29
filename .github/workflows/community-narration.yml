@@ -1,0 +1,67 @@
+name: Community narration jobs
+
+# Queues every English poem as a community narration job (poetry#2,
+# freeappstore-online/platform#727). Signed-in listeners narrate them on their
+# own devices, the platform verifies each upload, and the app plays the accepted
+# recording. Russian is not queued: Kokoro v1.0 has no Russian voice.
+# Authenticates with this run's GitHub OIDC token, accepted only from main of
+# this repository. The first run creates the job set, commits its id to
+# web/src/audio/config.json, and redeploys so the app can read it.
+# dry_run lists the jobs and calls nothing.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/src/catalog/en.json'
+      - 'web/src/audio/config.json'
+      - 'scripts/**'
+      - 'web/src/lib/narration.mjs'
+      - '.github/workflows/community-narration.yml'
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only list the jobs; create and send nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: community-narration
+  cancel-in-progress: false
+
+jobs:
+  enqueue:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Queue English poems
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: node scripts/community.mjs $DRY_RUN
+      - name: Commit the new job set and redeploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet web/src/audio/config.json && exit 0
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -qm "Register the English narration job set
+
+          Refs #2" web/src/audio/config.json
+          git pull -q --rebase && git push -q
+          # A push with the workflow token starts no workflow, so deploy by hand.
+          gh workflow run deploy.yml --ref main

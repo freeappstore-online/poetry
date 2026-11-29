@@ -21,6 +21,65 @@ export function spokenLines(poem: Poem): SpokenLine[] {
   return lines;
 }
 
+/** Text a community narration job speaks, and the text segment timings are offsets into. */
+export function narrationText(poem: Poem): string {
+  return spokenLines(poem).map((line) => line.text).join('\n');
+}
+
+export type NarrationSegment = readonly [number, number, number, number];
+
+/** Line whose text contains `charIndex` in `narrationText`. */
+export function lineAtChar(lines: readonly string[], charIndex: number): number {
+  let cursor = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const end = cursor + lines[i].length;
+    if (charIndex < end || i === lines.length - 1) return i;
+    cursor = end + 1;
+  }
+  return 0;
+}
+
+/** Playback position where `line` starts. Segments are `[charStart, charEnd, startSec, endSec]`. */
+export function lineStartSec(
+  lines: readonly string[],
+  segments: readonly NarrationSegment[],
+  line: number,
+  duration: number,
+): number {
+  if (lines.length === 0) return 0;
+  const index = Math.min(Math.max(line, 0), lines.length - 1);
+  let cursor = 0;
+  let charStart = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (i === index) {
+      charStart = cursor;
+      break;
+    }
+    cursor += lines[i].length + 1;
+  }
+  const covering = segments.find((segment) => charStart >= segment[0] && charStart < segment[1]);
+  if (covering) return covering[2];
+  const upcoming = segments.find((segment) => segment[0] >= charStart);
+  if (upcoming) return upcoming[2];
+  if (segments.length > 0) return segments[segments.length - 1][2];
+  if (duration > 0) return (duration * index) / lines.length;
+  return 0;
+}
+
+/** Line being heard at `seconds`. Without timings, the duration is split evenly across lines. */
+export function lineAtTime(
+  lines: readonly string[],
+  segments: readonly NarrationSegment[],
+  seconds: number,
+  duration: number,
+): number {
+  if (lines.length === 0) return 0;
+  const current = [...segments].reverse().find((segment) => seconds >= segment[2]);
+  if (current) return lineAtChar(lines, current[0]);
+  if (duration > 0) return Math.min(lines.length - 1, Math.floor((seconds / duration) * lines.length));
+  return 0;
+}
+
 export function lineCount(poem: Poem): number {
   return spokenLines(poem).length;
 }

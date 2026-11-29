@@ -59,6 +59,12 @@ export function PlayerBar() {
             <span>
               Line {Math.min(state.line + 1, total)} of {total}
             </span>
+            {state.source && (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span>{state.source === 'recording' ? 'Contributed recording' : 'Device voice'}</span>
+              </>
+            )}
           </p>
           {state.error && <p className="player-error">{state.error}</p>}
         </div>

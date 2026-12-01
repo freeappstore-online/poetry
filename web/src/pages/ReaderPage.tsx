@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useSyncExternalStore } from 'react';
 import { useDocumentTitle } from '@freeappstore/sdk/ui';
 import { POEMS, poemById } from '../catalog';
 import { recordingFor } from '../audio/recordings';
 import { languageByCode } from '../catalog/languages';
-import { filterPoems } from '../lib/poems';
+import { filterPoems, readPath } from '../lib/poems';
 import { player } from '../lib/speech';
+import { NavigateContext } from '../components/navigate';
 import { PoemText } from '../components/PoemText';
 import { TopBar } from '../components/TopBar';
 import { BookmarkIcon, FollowIcon, PauseIcon, PlayIcon, ResumeIcon } from '../components/icons';
@@ -16,9 +17,20 @@ export function ReaderPage({ id }: { id: string }) {
   const [suspended, setSuspended] = useState(false);
   useDocumentTitle(poem ? `${poem.title} — Poetry` : 'Poem not found — Poetry');
 
+  const navigate = useContext(NavigateContext);
+  const lastPlaying = useRef(state.poemId);
+
   useEffect(() => {
     if (poem) player.remember(poem.id);
   }, [poem]);
+
+  // Follow the player to the next poem, but only from the poem it was playing.
+  useEffect(() => {
+    if (!state.poemId) return;
+    const previous = lastPlaying.current;
+    lastPlaying.current = state.poemId;
+    if (poem && previous === poem.id && state.poemId !== poem.id) navigate(readPath(state.poemId));
+  }, [state.poemId, poem, navigate]);
 
   useEffect(() => {
     const line = document.querySelector(`[data-line="${state.line}"]`);

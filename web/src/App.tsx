@@ -21,7 +21,10 @@ function screenFor(path: string, closeProfile: () => void) {
   if (path === '/profile') return <ProfileScreen onClose={closeProfile} />;
   if (path === '/timeline') return <TimelinePage />;
   const match = path.match(/^\/read\/([^/]+)\/?$/);
-  if (match) return <ReaderPage id={decodeURIComponent(match[1])} />;
+  if (match) {
+    const id = decodeURIComponent(match[1]);
+    return <ReaderPage key={id} id={id} />;
+  }
   return <CatalogPage />;
 }
 

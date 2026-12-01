@@ -12,7 +12,7 @@ export default defineConfig({
       pwaOptions({
         workbox: {
           // The narrator is unused at runtime. Recordings load when a poem plays.
-          globIgnores: ['assets/narrator.worker-*', '**/*.wasm', '**/*.mp3'],
+          globIgnores: ['assets/narrator.worker-*', '**/*.wasm', '**/*.m4a'],
         },
       }),
     ),

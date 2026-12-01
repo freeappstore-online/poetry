@@ -58,7 +58,11 @@ export function lineStartSec(
     cursor += lines[i].length + 1;
   }
   const covering = segments.find((segment) => charStart >= segment[0] && charStart < segment[1]);
-  if (covering) return covering[2];
+  if (covering) {
+    // A segment is a sentence and may span several lines: place the line by its share of the text.
+    const [from, to, start, end] = covering;
+    return start + ((charStart - from) / (to - from)) * (end - start);
+  }
   const upcoming = segments.find((segment) => segment[0] >= charStart);
   if (upcoming) return upcoming[2];
   if (segments.length > 0) return segments[segments.length - 1][2];
@@ -75,7 +79,12 @@ export function lineAtTime(
 ): number {
   if (lines.length === 0) return 0;
   const current = [...segments].reverse().find((segment) => seconds >= segment[2]);
-  if (current) return lineAtChar(lines, current[0]);
+  if (current) {
+    const [from, to, start, end] = current;
+    const share = end > start ? Math.min(1, (seconds - start) / (end - start)) : 0;
+    // Stay inside the segment: its last character, not the newline after it.
+    return lineAtChar(lines, Math.min(to - 1, from + share * (to - from)));
+  }
   if (duration > 0) return Math.min(lines.length - 1, Math.floor((seconds / duration) * lines.length));
   return 0;
 }

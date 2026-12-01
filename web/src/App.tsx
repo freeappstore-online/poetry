@@ -37,7 +37,7 @@ function ProfileScreen({ onClose }: { onClose: () => void }) {
         <ProfilePage
           app={fas}
           appName="Poetry"
-          about="Read and listen to public-domain poems. English readings are LibriVox. Listening highlights each line, and a tap on a line starts there. Saved poems and your place stay on this device."
+          about="Read and listen to public-domain poems. English poems play a generated reading. Listening highlights each line, and a tap on a line starts there. Saved poems and your place stay on this device."
         >
           <ListeningPrefs />
         </ProfilePage>

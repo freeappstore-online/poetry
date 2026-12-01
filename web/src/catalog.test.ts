@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { recordingFor } from './audio/recordings';
+import { recordingFor, recordingTake } from './audio/recordings';
 import { POEMS, assertCatalog } from './catalog';
 import { LANGUAGES } from './catalog/languages';
 import { FORMS, POETS, audiblePoems, buildTimeline, formLabel, poetById, poetForPoem } from './catalog/poets';
@@ -218,37 +218,35 @@ it('plays a recording and pauses when that file fails', () => {
   expect(clip.playing).toBe(false);
 });
 
-it('ships a recording for every English poem and only the vendored Russian ones', () => {
+it('ships a generated reading for every English poem and none for Russian', () => {
   const audioDir = join(dirname(fileURLToPath(import.meta.url)), '../public/audio');
-  const russianWithAudio = [
-    'ru-ya-vas-lyubil',
-    'ru-noch-ulitsa',
-    'ru-pamyatnik-pushkin',
-    'ru-pamyatnik-derzhavin',
-    'ru-chto-v-imeni',
-    'ru-poslushayte',
-    'ru-rossiya',
-    'ru-teni-sizye',
-    'ru-umom-rossiyu',
-    'ru-shepot',
-  ];
-  expect(recordingFor('ru-parus')).toBeNull();
-  expect(recordingFor('ru-umom-rossiyu')?.generated).toBe(true);
-  expect(recordingFor('ru-shepot')?.generated).toBe(true);
-  expect(recordingFor('ru-ya-vas-lyubil')?.generated).toBeUndefined();
   for (const poem of POEMS) {
     const credit = recordingFor(poem.id);
-    const expected = poem.language === 'en' || russianWithAudio.includes(poem.id);
-    if (!expected) {
+    const take = recordingTake(poem.id);
+    if (poem.language !== 'en') {
       expect(credit).toBeNull();
+      expect(take).toBeNull();
       continue;
     }
-    expect(credit?.reader.length).toBeGreaterThan(0);
-    const bytes = readFileSync(join(audioDir, `${poem.id}.mp3`));
-    const id3 = bytes.subarray(0, 3).toString('latin1') === 'ID3';
-    const mpeg = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
-    expect(id3 || mpeg).toBe(true);
+    expect(credit?.generated).toBe(true);
+    expect(take?.url).toBe(`/audio/${poem.id}.m4a`);
+    // Timings index into the text the narration job spoke, so they must still cover it exactly.
+    expect(take?.segments.at(-1)?.[1]).toBe(narrationText(poem).length);
+    const bytes = readFileSync(join(audioDir, `${poem.id}.m4a`));
+    expect(bytes.subarray(4, 8).toString('latin1')).toBe('ftyp');
   }
+});
+
+it('moves the highlight line by line inside a sentence that spans several lines', () => {
+  const lines = ['one two', 'three four', 'five six', 'seven'];
+  const text = lines.join('\n');
+  const segments = [[0, text.length, 0, 4]] as const;
+  expect(lineAtTime(lines, segments, 0.1, 4)).toBe(0);
+  expect(lineAtTime(lines, segments, 1.5, 4)).toBe(1);
+  expect(lineAtTime(lines, segments, 3.9, 4)).toBe(3);
+  expect(lineAtTime(lines, segments, 9, 4)).toBe(3);
+  expect(lineStartSec(lines, segments, 0, 4)).toBe(0);
+  expect(lineStartSec(lines, segments, 2, 4)).toBeCloseTo((4 * 19) / text.length);
 });
 
 it('gives every poem a poet and every poet a poem', () => {
@@ -303,11 +301,10 @@ it('orders romantic poets by birth', () => {
 });
 
 it('keeps only poems that have a recording', () => {
-  const pushkin = POEMS.filter((poem) => poetForPoem(poem)?.id === 'pushkin');
-  const audible = audiblePoems(pushkin).map((poem) => poem.id);
-  expect(audible).toContain('ru-ya-vas-lyubil');
-  expect(audible).not.toContain('ru-zimnee-utro');
-  expect(audiblePoems(POEMS).map((poem) => poem.id)).not.toContain('ru-parus');
+  const audible = audiblePoems(POEMS).map((poem) => poem.id);
+  expect(audible).toContain('en-ozymandias');
+  expect(audible).not.toContain('ru-ya-vas-lyubil');
+  expect(audible).not.toContain('ru-parus');
 
   const lermontov = POEMS.filter((poem) => poetForPoem(poem)?.id === 'lermontov');
   expect(audiblePoems(lermontov)).toEqual([]);

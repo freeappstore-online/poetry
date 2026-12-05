@@ -6,6 +6,8 @@ import { LibraryPage } from './pages/LibraryPage';
 import { ReaderPage } from './pages/ReaderPage';
 import { TimelinePage } from './pages/TimelinePage';
 import { ListeningPrefs } from './components/ListeningPrefs';
+import { ReadingReview } from './components/HumanReadings';
+import { refreshHumanReadings, useHumanReadings } from './lib/humanReadings';
 import { PlayerBar } from './components/PlayerBar';
 import { NavigateContext } from './components/navigate';
 import { profileReturnPath, rememberProfileReturn, TopBar } from './components/TopBar';
@@ -40,6 +42,7 @@ function ProfileScreen({ onClose }: { onClose: () => void }) {
           about="Read and listen to public-domain poems. English poems play a generated reading. Listening highlights each line, and a tap on a line starts there. Saved poems and your place stay on this device."
         >
           <ListeningPrefs />
+          <ReadingReview />
         </ProfilePage>
       </main>
     </>
@@ -47,6 +50,14 @@ function ProfileScreen({ onClose }: { onClose: () => void }) {
 }
 
 export default function App() {
+  useEffect(() => { void fas.auth.init(); }, []);
+  useHumanReadings();
+  useEffect(() => {
+    const refresh = () => { void refreshHumanReadings().catch(() => {}); };
+    refresh(); window.addEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
+  }, []);
   const [path, setPath] = useState(() => {
     const next = canonicalPath(window.location.pathname);
     if ((window.location.pathname.replace(/\/+$/, '') || '/') === '/listening') {

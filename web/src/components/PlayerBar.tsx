@@ -57,10 +57,10 @@ export function PlayerBar() {
       ref={barRef}
       className="player-bar"
       role="region"
-      aria-label={`Listening. ${poem.title}. Line ${line} of ${total}.`}
+      aria-label={state.synchronized ? `Listening. ${poem.title}. Line ${line} of ${total}.` : `Listening. ${poem.title}. Community reading.`}
     >
       {state.error ? <p className="player-error">{state.error}</p> : null}
-      {total > 1 ? (
+      {total > 1 && state.synchronized ? (
         <div className="player-seek">
           <span aria-hidden="true">{Math.min(at + 1, total)}</span>
           <input

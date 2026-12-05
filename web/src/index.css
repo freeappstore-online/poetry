@@ -450,6 +450,17 @@ button, .topbar-nav a { -webkit-user-select: none; user-select: none; -webkit-to
 .about-block p, .contribute p { margin: 0; }
 .button-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .contribute-signed-in { display: flex; flex-direction: column; gap: 0.75rem; }
+.human-readings { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1.5rem; max-width: 44rem; }
+.human-readings h2 { font-size: 1.4rem; margin-bottom: 0.7rem; }
+.human-readings form { display: flex; flex-direction: column; align-items: flex-start; gap: 0.85rem; margin-top: 1rem; }
+.human-readings input:not([type=checkbox]), .human-readings textarea { width: 100%; max-width: 32rem; padding: 0.6rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--paper); color: var(--ink); }
+.human-readings audio { display: block; width: 100%; max-width: 32rem; margin-top: 0.5rem; }
+.human-readings .check-row { display: flex; gap: 0.65rem; align-items: flex-start; }
+.human-readings .check-row input { flex-shrink: 0; margin-top: 0.3rem; }
+.human-readings button:disabled { opacity: 0.5; cursor: default; }
+.reading-item { margin-top: 1rem; padding: 1rem 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.reading-item h3, .reading-item p { margin: 0; }
+.reading-preview { width: 100%; }
 .library-section { margin-bottom: 1.5rem; }
 @media (min-width: 640px) {
   .screen { padding: 1.1rem 1rem 2rem; }

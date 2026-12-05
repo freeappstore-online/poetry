@@ -1,0 +1,22 @@
+name: Register human readings catalog
+on:
+  push:
+    branches: [main]
+    paths: ['web/src/catalog/en.json', 'web/src/catalog/ru.json', 'scripts/human-readings.mjs', '.github/workflows/human-readings.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: human-readings-catalog
+  cancel-in-progress: false
+jobs:
+  register:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/human-readings.mjs

@@ -1,5 +1,5 @@
 import type { Poem } from '../catalog/types';
-import { recordingTake } from '../audio/recordings';
+import { fallbackRecording, recordingTake } from '../audio/recordings';
 import type { RecordedTake } from './communityAudio';
 import { lineAtTime, lineStartSec, spokenLines } from './poems';
 import {
@@ -30,6 +30,7 @@ export interface Clip {
 export interface RecordedAudio {
   clip: Clip;
   take(poemId: string): RecordedTake | null;
+  fallback?(poemId: string): RecordedTake | null;
 }
 
 export type PlayStatus = 'idle' | 'playing' | 'paused';
@@ -42,6 +43,8 @@ export interface PlayerSnapshot {
   word: number;
   status: PlayStatus;
   source: PlaySource;
+  synchronized: boolean;
+  credit: RecordedTake['credit'] | null;
   rate: number;
   follow: boolean;
   continueNext: boolean;
@@ -79,6 +82,8 @@ function snapshotFrom(library: LibraryData, extra?: Partial<PlayerSnapshot>): Pl
     word: -1,
     status: 'idle',
     source: null,
+    synchronized: true,
+    credit: null,
     rate: library.rate,
     follow: library.follow,
     continueNext: library.continueNext,
@@ -99,6 +104,8 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
   let queue: Poem[] = [];
   let token = 0;
   let mode: 'clip' | 'none' = 'none';
+  let activeTake: RecordedTake | null = null;
+  let resumeSeconds: number | null = null;
   const listeners = new Set<() => void>();
   const clip = recorded?.clip;
 
@@ -141,24 +148,30 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
     else clearMedia();
   }
 
-  function failClip(my: number) {
+  function failClip(my: number, take: RecordedTake) {
     if (my !== token || !poem) return;
     clip?.pause();
+    if (take.synchronized === false) {
+      const fallback = recorded?.fallback?.(poem.id);
+      if (fallback) { startClip(fallback, 0); return; }
+    }
     emit({ status: 'paused', source: 'recording', error: 'This recording did not play.' });
     syncPlaybackState('paused');
   }
 
-  function startClip(take: RecordedTake, index: number) {
+  function startClip(take: RecordedTake, index: number, fromSeconds?: number) {
     if (!poem || !clip) return;
     mode = 'clip';
+    activeTake = take;
     const my = ++token;
     const current = poem;
     const lines = spokenLines(current).map((item) => item.text);
-    emit({ line: index, word: -1, status: 'playing', error: null, poemId: current.id, source: 'recording' });
-    saveProgress(index);
+    emit({ line: take.synchronized === false ? -1 : index, word: -1, status: 'playing', error: null, poemId: current.id, source: 'recording', synchronized: take.synchronized !== false, credit: take.credit ?? null });
+    saveProgress(take.synchronized === false ? 0 : index);
     syncPlaybackState('playing');
     clip.onTime(() => {
       if (my !== token || !poem || mode !== 'clip') return;
+      if (take.synchronized === false) return;
       const line = lineAtTime(lines, take.segments, clip.currentTime, clip.duration);
       if (line === snapshot.line) return;
       emit({ line, word: -1 });
@@ -168,16 +181,16 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
       if (my !== token) return;
       finishPoem();
     });
-    clip.onError(() => failClip(my));
+    clip.onError(() => failClip(my, take));
     clip.load(take.url);
     clip.rate(library.rate);
     clip.onReady((duration) => {
       if (my !== token) return;
-      clip.seek(lineStartSec(lines, take.segments, index, duration));
+      clip.seek(fromSeconds ?? (take.synchronized === false ? 0 : lineStartSec(lines, take.segments, index, duration)));
     });
     const started = clip.play();
     if (started && typeof started.then === 'function') {
-      void started.catch(() => failClip(my));
+      void started.catch(() => failClip(my, take));
     }
   }
 
@@ -188,6 +201,7 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
       startClip(take, index);
       return;
     }
+    activeTake = null; resumeSeconds = null;
     saveProgress(index);
     emit({
       poemId: poem.id,
@@ -195,6 +209,8 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
       word: -1,
       status: 'paused',
       source: null,
+      synchronized: true,
+      credit: null,
       error: 'No recording of this poem yet.',
     });
     syncPlaybackState('paused');
@@ -202,6 +218,7 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
 
   function play(nextPoem: Poem, options?: { fromLine?: number; queue?: Poem[] }) {
     silence();
+    resumeSeconds = null;
     poem = nextPoem;
     queue = options?.queue?.length ? options.queue : [nextPoem];
     const lines = spokenLines(nextPoem);
@@ -222,6 +239,7 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
 
   function pause() {
     if (snapshot.status !== 'playing') return;
+    resumeSeconds = activeTake?.synchronized === false && clip ? clip.currentTime : null;
     silence();
     emit({ status: 'paused' });
     syncPlaybackState('paused');
@@ -229,6 +247,7 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
 
   function resume() {
     if (!poem || snapshot.status === 'playing') return;
+    if (resumeSeconds !== null && activeTake) { startClip(activeTake, 0, resumeSeconds); return; }
     startAt(snapshot.line);
   }
 
@@ -236,12 +255,14 @@ export function createPlayer(store: KeyValueStore, recorded?: RecordedAudio): Pl
     silence();
     poem = null;
     mode = 'none';
+    activeTake = null; resumeSeconds = null;
     emit({ poemId: null, status: 'idle', line: 0, word: -1, error: null, source: null });
     clearMedia();
   }
 
   function seekLine(line: number) {
     if (!poem) return;
+    if (!snapshot.synchronized) return;
     const count = spokenLines(poem).length;
     const next = Math.min(Math.max(line, 0), Math.max(count - 1, 0));
     if (snapshot.status === 'playing') startAt(next);
@@ -406,6 +427,7 @@ export function browserClip(): Clip {
 export const player = createPlayer(browserStore(), {
   clip: browserClip(),
   take: recordingTake,
+  fallback: fallbackRecording,
 });
 
 export function bindMediaKeys(): void {

@@ -218,6 +218,30 @@ it('plays a recording and pauses when that file fails', () => {
   expect(clip.playing).toBe(false);
 });
 
+it('plays human readings without invented line timings and resumes at the paused time', () => {
+  const clip = fakeClip();
+  const poem = POEMS.find(item => item.id === 'ru-parus')!;
+  const shelf = createPlayer(memoryStore(), { clip: clip.clip, take: () => ({ url: '/human.wav', segments: [], synchronized: false }) });
+  shelf.play(poem, { fromLine: 5 });
+  expect(clip.time).toBe(0);
+  expect(shelf.getSnapshot().line).toBe(-1);
+  clip.setTime(6); expect(shelf.getSnapshot().line).toBe(-1);
+  shelf.pause(); shelf.resume(); expect(clip.time).toBe(6);
+  shelf.seekLine(4); expect(clip.time).toBe(6);
+});
+
+it('falls back to the bundled reading when a human recording becomes unavailable', () => {
+  const clip = fakeClip(), poem = POEMS.find(item => item.id === 'en-sonnet-18')!;
+  const shelf = createPlayer(memoryStore(), {
+    clip: clip.clip,
+    take: () => ({ url: '/removed.wav', segments: [], synchronized: false }),
+    fallback: () => ({ url: '/bundled.m4a', segments: [] }),
+  });
+  shelf.play(poem); clip.fail();
+  expect(clip.url).toBe('/bundled.m4a');
+  expect(shelf.getSnapshot()).toMatchObject({status: 'playing', synchronized: true, error: null});
+});
+
 it('ships a generated reading for every English poem and none for Russian', () => {
   const audioDir = join(dirname(fileURLToPath(import.meta.url)), '../public/audio');
   for (const poem of POEMS) {

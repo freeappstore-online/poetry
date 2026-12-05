@@ -9,7 +9,11 @@ Listening highlights the line being read. Tap a line to start there. Speed, foll
 
 English poems play a generated reading: the Kokoro v1.0 narrations (voice `af_heart`) accepted in the app's community job set (`communitySet` in `web/src/audio/config.json`), vendored as `web/public/audio/<poem-id>.m4a` with their sentence timings in `web/src/audio/segments.json`. The highlight moves through each sentence line by line. The app never uses the browser speech voice.
 
-Russian poems have no recording yet and stay quiet. Poetry audio is meant to be people's own readings, contributed and vetted by the app owner; there is no LibriVox audio (its readings open and close with spoken disclaimers) and no AI voice for Russian.
+People can contribute their own readings from each poem: record with the microphone or choose WAV, M4A/MP4 or Ogg Opus audio, preview it, enter a reader credit and confirm CC BY 4.0 publication permission. Draft audio stays in IndexedDB on this device until submitted. Sign in to submit and check status. Pending readings are private to the contributor and owner, expire after 30 days, and are limited to 25 MB/30 minutes, three pending and five submissions per day.
+
+The owner reviews complete recordings in **Profile → Review community readings** and approves or rejects them with a private note. One approved human reading per poem becomes public and takes priority over the bundled English narration. Contributors and the owner can withdraw readings. Human recordings currently have no line timings, so line highlighting and line seeking are disabled; pause/resume retains the current playback time. English falls back to its bundled narration if a human reading cannot load. Russian stays quiet until a human reading is approved. There is no LibriVox audio and no AI voice for Russian.
+
+The `Register human readings catalog` workflow registers the English and Russian public works and their exact text hashes using the app repository's main OIDC identity. Changed editions cannot use old submissions. The bounded platform publication service and its lifecycle/privacy rules are defined in platform ADR-006. Account deletion removes the contributor's recordings; app removal removes all of its readings. Public copies already downloaded may remain after withdrawal.
 
 ## Development
 

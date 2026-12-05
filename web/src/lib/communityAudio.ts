@@ -10,6 +10,9 @@ const API = 'https://api.freeappstore.online';
 
 export interface RecordedTake {
   url: string;
+  /** False for human readings without timings. No line seeking or highlighting. */
+  synchronized?: boolean;
+  credit?: { reader: string; source: string; generated?: boolean };
   /** `[charStart, charEnd, startSec, endSec]` into `narrationText`. Empty when meta is missing. */
   segments: Array<[number, number, number, number]>;
 }

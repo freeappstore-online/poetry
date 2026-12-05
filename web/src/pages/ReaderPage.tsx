@@ -10,6 +10,7 @@ import { NavigateContext } from '../components/navigate';
 import { PoemText } from '../components/PoemText';
 import { TopBar } from '../components/TopBar';
 import { BookmarkIcon, FollowIcon, PauseIcon, PlayIcon, ResumeIcon } from '../components/icons';
+import { ReadingContribution } from '../components/HumanReadings';
 
 export function ReaderPage({ id }: { id: string }) {
   const poem = poemById(id);
@@ -50,7 +51,7 @@ export function ReaderPage({ id }: { id: string }) {
   }
 
   const language = languageByCode(poem.language);
-  const recording = recordingFor(poem.id);
+  const recording = state.poemId === poem.id && state.credit ? state.credit : recordingFor(poem.id);
   const playingHere = state.poemId === poem.id && state.status === 'playing';
   const saved = state.favorites.includes(poem.id);
   const resumeLine = state.progressPoemId === poem.id ? state.progressLine : 0;
@@ -92,7 +93,7 @@ export function ReaderPage({ id }: { id: string }) {
             >
               <BookmarkIcon filled={saved} />
             </button>
-            {resumeLine > 0 && !playingHere ? (
+            {resumeLine > 0 && !playingHere && recording?.generated ? (
               <button
                 type="button"
                 className="tap"
@@ -118,15 +119,17 @@ export function ReaderPage({ id }: { id: string }) {
               : `Read by ${recording.reader}.`
             : 'No recording of this poem yet.'}
         </p>
+        {recording && !recording.generated && <p className="quiet">Community reading · <a href={recording.source}>CC BY 4.0</a>. Line highlighting and line seeking are unavailable for this recording.</p>}
         <PoemText
           poem={poem}
           activeLine={activeLine}
           activeWord={activeWord}
-          onSeek={(line) => {
+          onSeek={recording && !recording.generated ? undefined : (line) => {
             if (state.poemId !== poem.id) player.play(poem, { fromLine: line, queue });
             else player.seekLine(line);
           }}
         />
+        <ReadingContribution key={poem.id} poem={poem} />
       </main>
     </div>
   );

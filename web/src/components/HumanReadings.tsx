@@ -18,6 +18,9 @@ import {
 	type HumanReading,
 } from "../lib/humanReadings";
 import { recordReading, type ReadingRecorder } from "../lib/recordReading";
+import { ReadingEditor, type PreparedReading } from "./ReadingEditor";
+import type { ReadingEdit } from "../lib/editorAudio";
+import type { ReadingDraft } from "../lib/humanReadings";
 
 function useUser() {
 	const [user, setUser] = useState<User | null>(fas.auth.user);
@@ -44,6 +47,16 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 	const user = useUser();
 	const [reader, setReader] = useState(""),
 		[audio, setAudio] = useState<Blob | null>(null);
+	const [project, setProject] = useState<{
+		source: Blob;
+		edit?: ReadingEdit;
+		id: number;
+	} | null>(null);
+	const [editing, setEditing] = useState(false);
+	const revision = useRef(0),
+		readerRef = useRef(reader);
+	readerRef.current = reader;
+	const writes = useRef<Promise<void>>(Promise.resolve());
 	const [ready, setReady] = useState(false),
 		[consent, setConsent] = useState(false);
 	const [capturing, setCapturing] = useState(false),
@@ -54,47 +67,49 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 	const [mine, setMine] = useState<HumanReading[]>([]),
 		[seconds, setSeconds] = useState(0);
 	const recorder = useRef<ReadingRecorder | null>(null),
-		alive = useRef(true),
-		preview = useRef<HTMLAudioElement>(null);
+		alive = useRef(true);
 	const draftWrites = useRef(0);
 	const busy = useRef(false);
-	busy.current = starting || capturing || sending;
-	const url = useBlobUrl(audio);
-	useEffect(() => {
-		const element = preview.current;
-		return () => element?.pause();
-	}, [url]);
+	busy.current = starting || capturing || sending || editing;
 	const refreshMine = async () =>
 		setMine((await myReadings()).filter((row) => row.key === poem.id));
 
 	useEffect(() => {
+		let current = true;
 		alive.current = true;
 		readingDraft(poem.id)
 			.then((draft) => {
-				if (!alive.current) return;
+				if (!current || !alive.current) return;
 				if (draft) {
-					setAudio(draft.audio);
+					const id = ++revision.current;
+					setProject({
+						source: draft.source ?? draft.audio,
+						edit: draft.edit,
+						id,
+					});
+					setAudio(null);
+					setEditing(true);
 					setReader(draft.reader);
 					setMessage("Your draft was restored from this device.");
 				}
 			})
 			.catch(() => {
-				if (alive.current)
+				if (current && alive.current)
 					setError(
 						"Draft storage is unavailable. Keep this tab open until you submit.",
 					);
 			})
 			.finally(() => {
-				if (alive.current) setReady(true);
+				if (current && alive.current) setReady(true);
 			});
 		const release = pwa.addBusyGuard(
 			() => busy.current || draftWrites.current > 0,
 		);
 		return () => {
+			current = false;
 			alive.current = false;
 			recorder.current?.cancel();
 			recorder.current = null;
-			preview.current?.pause();
 			release();
 		};
 	}, [poem.id]);
@@ -124,26 +139,78 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 		return () => window.clearInterval(timer);
 	}, [capturing]);
 
-	async function persistDraft(draft: { audio: Blob; reader: string } | null) {
+	async function persistDraft(draft: ReadingDraft | null) {
 		draftWrites.current++;
+		const job = writes.current
+			.catch(() => {})
+			.then(() => saveReadingDraft(poem.id, draft));
+		writes.current = job;
 		try {
-			await saveReadingDraft(poem.id, draft);
+			await job;
 		} finally {
 			draftWrites.current--;
 		}
 	}
 
-	async function save(blob: Blob, name = reader) {
-		setAudio(blob);
+	async function save(blob: Blob) {
+		const id = ++revision.current;
+		setAudio(null);
 		setConsent(false);
+		setEditing(true);
+		setProject({ source: blob, id });
 		try {
-			await persistDraft({ audio: blob, reader: name });
-			setMessage("Draft saved on this device. Nothing has been submitted.");
+			await persistDraft({
+				audio: blob,
+				source: blob,
+				reader: readerRef.current,
+			});
+			if (alive.current && id === revision.current)
+				setMessage("Draft saved on this device. Nothing has been submitted.");
 		} catch {
-			setError(
-				"Could not save the draft on this device. Keep this tab open until you submit.",
-			);
+			if (alive.current && id === revision.current)
+				setError(
+					"Could not save the draft on this device. Keep this tab open until you submit.",
+				);
 		}
+	}
+
+	function prepared(next: PreparedReading, id: number, source: Blob) {
+		if (!alive.current || id !== revision.current) return;
+		setAudio(next.audio);
+		setConsent(false);
+		setProject((previous) =>
+			previous?.id === id ? { ...previous, edit: next.edit } : previous,
+		);
+		void persistDraft({
+			audio: next.audio ?? source,
+			source,
+			edit: next.edit,
+			reader: readerRef.current,
+		}).catch(() => {
+			if (alive.current && id === revision.current)
+				setError(
+					"The edited draft could not be saved. Keep this tab open until you submit.",
+				);
+		});
+	}
+	async function editSubmittedCopy(blob: Blob, name: string) {
+		if (project || capturing || starting || sending) {
+			setError(
+				"Finish or discard the current local draft before editing a copy of a submission.",
+			);
+			return;
+		}
+		readerRef.current = name;
+		setReader(name);
+		setError("");
+		await save(blob);
+		if (!alive.current) return;
+		setMessage(
+			"Editing a local copy. Your existing submission stays unchanged. Submit this copy for a new owner review when it is ready.",
+		);
+		const heading = document.getElementById("reading-editor-title");
+		heading?.focus({ preventScroll: true });
+		heading?.scrollIntoView({ block: "start", behavior: "smooth" });
 	}
 	function stop() {
 		if (!recorder.current) return;
@@ -157,7 +224,6 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 		setMessage("");
 		setStarting(true);
 		player.pause();
-		preview.current?.pause();
 		try {
 			const next = await recordReading(stop);
 			if (!alive.current) {
@@ -179,7 +245,7 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 		event.preventDefault();
 		setError("");
 		setMessage("");
-		if (!audio || !reader.trim() || !consent) {
+		if (!audio || editing || !reader.trim() || !consent) {
 			setError(
 				"Add a reading, enter the reader’s name, and confirm publication permission.",
 			);
@@ -190,7 +256,6 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 			return;
 		}
 		setSending(true);
-		preview.current?.pause();
 		try {
 			await submitReading(
 				poem.id,
@@ -198,6 +263,9 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 				reader,
 				poem.stanzas.map((stanza) => stanza.join("\n")).join("\n\n"),
 			);
+			revision.current++;
+			setProject(null);
+			setEditing(false);
 			setAudio(null);
 			setConsent(false);
 			setMessage(
@@ -237,8 +305,14 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 					onChange={(event) => {
 						const name = event.target.value;
 						setReader(name);
-						if (audio)
-							void persistDraft({ audio, reader: name }).catch(() =>
+						readerRef.current = name;
+						if (project)
+							void persistDraft({
+								audio: audio ?? project.source,
+								source: project.source,
+								edit: project.edit,
+								reader: name,
+							}).catch(() =>
 								setError("The draft name could not be saved on this device."),
 							);
 					}}
@@ -284,30 +358,33 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 					}}
 				/>
 				<p className="quiet">
-					WAV, M4A/MP4 or Ogg Opus · up to 25 MB and 30 minutes. Stop recording
-					before leaving this page. Stopped recordings and chosen files are
-					saved only on this device until submitted.
+					WAV, M4A/MP4 or Ogg Opus · up to 25 MB and 30 minutes. Trim and match
+					the volume before submitting. Stop recording before leaving this page.
+					Stopped recordings and chosen files are saved only on this device
+					until submitted.
 				</p>
-				{url && (
-					<div className="reading-preview">
-						<p>Listen to your draft</p>
-						<audio
-							id="reading-preview"
-							aria-label="Listen to your draft"
-							ref={preview}
-							src={url}
-							controls
-							preload="metadata"
-							onPlay={() => player.pause()}
-						/>
-					</div>
+				{project && (
+					<ReadingEditor
+						key={project.id}
+						sourceBlob={project.source}
+						initialEdit={project.edit}
+						disabled={capturing || starting || sending}
+						onChange={(next) => prepared(next, project.id, project.source)}
+						onBusy={(value) => {
+							if (alive.current && project.id === revision.current)
+								setEditing(value);
+						}}
+					/>
 				)}
-				{audio && (
+				{project && (
 					<button
 						type="button"
 						className="text-button"
 						disabled={sending || capturing}
 						onClick={() => {
+							revision.current++;
+							setProject(null);
+							setEditing(false);
 							setAudio(null);
 							setConsent(false);
 							void persistDraft(null).catch((e) => setError(errorText(e)));
@@ -321,7 +398,7 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 					<input
 						type="checkbox"
 						checked={consent}
-						disabled={capturing || sending}
+						disabled={capturing || sending || editing}
 						onChange={(event) => setConsent(event.target.checked)}
 					/>
 					<span>
@@ -362,6 +439,7 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 					disabled={
 						!user ||
 						!audio ||
+						editing ||
 						!consent ||
 						!reader.trim() ||
 						capturing ||
@@ -396,6 +474,7 @@ export function ReadingContribution({ poem }: { poem: Poem }) {
 							key={reading.id}
 							reading={reading}
 							onChanged={refreshMine}
+							onEdit={editSubmittedCopy}
 						/>
 					))}
 				</div>
@@ -408,10 +487,12 @@ function ReadingItem({
 	reading,
 	review = false,
 	onChanged,
+	onEdit,
 }: {
 	reading: HumanReading;
 	review?: boolean;
 	onChanged: () => Promise<void>;
+	onEdit?: (audio: Blob, reader: string) => Promise<void>;
 }) {
 	const [blob, setBlob] = useState<Blob | null>(null),
 		[note, setNote] = useState("");
@@ -462,6 +543,29 @@ function ReadingItem({
 				{Math.ceil(reading.durationMs / 1000)} seconds
 			</p>
 			{reading.note && <p>Owner’s note: {reading.note}</p>}
+			{available && onEdit && !review && (
+				<>
+					<button
+						type="button"
+						className="text-button"
+						disabled={busy}
+						onClick={() =>
+							void act(async () => {
+								audio.current?.pause();
+								const recording =
+									blob ?? (await privateReadingAudio(reading.id));
+								if (alive.current) await onEdit(recording, reading.reader);
+							})
+						}
+					>
+						Edit a copy
+					</button>
+					<p className="quiet">
+						Makes a new local draft without changing or withdrawing this
+						submission. The copy needs a new review before publication.
+					</p>
+				</>
+			)}
 			{available && !url && (
 				<button
 					type="button"

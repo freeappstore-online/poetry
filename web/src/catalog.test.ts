@@ -253,7 +253,7 @@ it('ships a generated reading for every English poem and none for Russian', () =
       continue;
     }
     expect(credit?.generated).toBe(true);
-    expect(take?.url).toBe(`/audio/${poem.id}.m4a`);
+    expect(take?.url).toBe(`/audio/${poem.id}.m4a?v=spoken-volume-1`);
     // Timings index into the text the narration job spoke, so they must still cover it exactly.
     expect(take?.segments.at(-1)?.[1]).toBe(narrationText(poem).length);
     const bytes = readFileSync(join(audioDir, `${poem.id}.m4a`));

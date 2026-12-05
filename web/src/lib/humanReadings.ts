@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { fas } from "../fas";
+import type { ReadingEdit } from "./editorAudio";
 
 const API = "https://api.freeappstore.online";
 const BASE = `${API}/v1/apps/poetry/readings`;
@@ -43,11 +44,20 @@ export async function refreshHumanReadings() {
 async function request(path: string, init: RequestInit = {}) {
 	const token = fas.auth.token;
 	if (!token) throw new Error("Sign in to submit or review a reading.");
-	const response = await fetch(`${BASE}${path}`, {
-		...init,
-		headers: { ...init.headers, Authorization: `Bearer ${token}` },
-		cache: "no-store",
-	});
+	let response: Response;
+	try {
+		response = await fetch(`${BASE}${path}`, {
+			...init,
+			headers: { ...init.headers, Authorization: `Bearer ${token}` },
+			cache: "no-store",
+		});
+	} catch {
+		throw new Error(
+			path.endsWith("/submissions")
+				? "The upload connection was interrupted. Your draft is still here. Use Refresh status under Your submissions before retrying; the upload may already have arrived."
+				: "Connection interrupted. Refresh the latest status before retrying; the request may already have reached the server.",
+		);
+	}
 	if (response.status === 401) {
 		fas.auth.handleUnauthorized(token);
 		throw new Error("Your session expired. Sign in again to continue.");
@@ -123,6 +133,9 @@ export const readingUrl = (reading: HumanReading) =>
 export interface ReadingDraft {
 	audio: Blob;
 	reader: string;
+	/** Original file plus source-frame cuts. Legacy drafts only have audio. */
+	source?: Blob;
+	edit?: ReadingEdit;
 }
 function draftDb(): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {

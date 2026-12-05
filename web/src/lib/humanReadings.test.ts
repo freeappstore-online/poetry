@@ -24,3 +24,19 @@ it('drops the rejected session so the contributor can sign in again', async () =
   await expect(myReadings()).rejects.toThrow(/Sign in again/);
   expect(auth.handleUnauthorized).toHaveBeenCalledWith('test-session');
 });
+
+it('keeps an interrupted upload retry explicit because the server may already have received it', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+  const draft = new Blob(['recorded audio'], { type: 'audio/wav' });
+  await expect(submitReading('ru-parus', draft, 'My credit', 'Exact poem text')).rejects.toThrow(
+    /Your draft is still here.*Refresh status.*upload may already have arrived/,
+  );
+  expect(await draft.text()).toBe('recorded audio');
+  expect(auth.handleUnauthorized).not.toHaveBeenCalled();
+});
+
+it('explains a disconnected status check without claiming the submission failed', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+  await expect(myReadings()).rejects.toThrow(/Refresh the latest status before retrying/);
+  expect(auth.handleUnauthorized).not.toHaveBeenCalled();
+});

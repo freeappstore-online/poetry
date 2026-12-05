@@ -1,0 +1,137 @@
+@layer base {
+	.reading-editor {
+		width: 100%;
+		min-width: 0;
+		border: 1px solid var(--line);
+		border-radius: 0.65rem;
+		background: var(--panel);
+		padding: 1rem;
+		margin: 0.5rem 0;
+	}
+	.reading-editor h3 {
+		scroll-margin-top: 6rem;
+		font-size: 1.1rem;
+		font-weight: 700;
+		margin: 0 0 0.5rem;
+	}
+	.reading-editor h4 {
+		font-weight: 700;
+		margin: 0 0 0.35rem;
+	}
+	.reading-editor p {
+		overflow-wrap: anywhere;
+	}
+	.reading-editor .editor-duration {
+		margin: 1rem 0 0.5rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.reading-waveform {
+		display: block;
+		width: 100%;
+		height: 120px;
+		border: 1px solid var(--line-strong);
+		border-radius: 0.35rem;
+		background: var(--paper);
+		touch-action: pan-y;
+		user-select: none;
+		cursor: crosshair;
+	}
+	.waveform-selection {
+		fill: var(--accent-soft);
+	}
+	.waveform-audio {
+		stroke: var(--ink);
+		stroke-width: 1;
+		fill: none;
+	}
+	.waveform-boundary {
+		stroke: var(--accent);
+		stroke-width: 2;
+	}
+	.waveform-playhead {
+		stroke: var(--danger);
+		stroke-width: 2;
+	}
+	.reading-selection {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem;
+		border: 0;
+		padding: 0;
+		margin-top: 0.8rem;
+		width: 100%;
+		min-width: 0;
+	}
+	.reading-selection legend {
+		margin-bottom: 0.5rem;
+		font-weight: 600;
+	}
+	.reading-selection > div {
+		min-width: 0;
+	}
+	.reading-selection label {
+		display: block;
+		margin-bottom: 0.35rem;
+	}
+	.human-readings .reading-selection input {
+		width: 100%;
+		min-width: 0;
+		max-width: none;
+	}
+	.human-readings .reading-selection input[type="range"] {
+		padding-inline: 0;
+		border: 0;
+		background: transparent;
+		accent-color: var(--accent);
+		min-height: 44px;
+	}
+	.reading-editor .editor-actions {
+		margin-block: 0.65rem;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+	.reading-volume {
+		border-top: 1px solid var(--line);
+		margin-top: 1rem;
+		padding-top: 1rem;
+	}
+	.reading-volume dl {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.7rem 1.4rem;
+		margin-block: 0.8rem;
+	}
+	.reading-volume dt {
+		color: var(--muted);
+		font-size: 0.85rem;
+	}
+	.reading-volume dd {
+		margin: 0;
+		font-variant-numeric: tabular-nums;
+	}
+	.reading-editor-preview {
+		margin-top: 0.8rem;
+		width: 100%;
+		min-width: 0;
+	}
+	.reading-editor-preview .button-row {
+		flex-wrap: wrap;
+	}
+	.reading-editor-preview button[aria-pressed="true"] {
+		border-color: var(--accent);
+		color: var(--accent);
+		background: var(--accent-soft);
+	}
+	.reading-editor-preview audio {
+		width: 100%;
+		max-width: 100%;
+	}
+	@media (max-width: 360px) {
+		.reading-editor {
+			padding: 0.65rem;
+		}
+		.reading-selection {
+			grid-template-columns: 1fr;
+		}
+	}
+}

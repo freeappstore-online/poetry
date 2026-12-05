@@ -37,7 +37,7 @@ export function recordingTake(poemId: string): RecordedTake | null {
   if (human) return { url: readingUrl(human), segments: [], synchronized: false, credit: recordingFor(poemId)! };
   const segments = TIMINGS[poemId];
   if (!segments) return null;
-  return { url: `/audio/${poemId}.m4a`, segments, credit: KOKORO };
+  return { url: `/audio/${poemId}.m4a?v=spoken-volume-1`, segments, credit: KOKORO };
 }
 
 /** A removed/unreachable human take falls back to the bundled English narration. */

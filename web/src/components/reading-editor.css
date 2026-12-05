@@ -117,6 +117,12 @@
 	.reading-editor-preview .button-row {
 		flex-wrap: wrap;
 	}
+	.reading-editor .text-button {
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		flex-shrink: 1;
+	}
 	.reading-editor-preview button[aria-pressed="true"] {
 		border-color: var(--accent);
 		color: var(--accent);
